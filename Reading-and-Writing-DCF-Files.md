@@ -1,0 +1,205 @@
+# Reading and Writing DCF Files
+
+A **Device Configuration File (DCF)** is a configured instance of an EDS file. It adds commissioning data (node ID, baud rate, node name) and concrete `ParameterValue` entries for each configurable object.
+
+---
+
+## Reading a DCF File
+
+```csharp
+using EdsDcfNet;
+
+// Read from file
+var dcf = CanOpenFile.ReadDcf("configured_device.dcf");
+
+// Read from string
+string content = File.ReadAllText("device.dcf");
+var dcf = CanOpenFile.ReadDcfFromString(content);
+```
+
+---
+
+## The `DeviceConfigurationFile` Model
+
+`ReadDcf` returns a `DeviceConfigurationFile`, which extends the EDS model with commissioning data:
+
+```
+DeviceConfigurationFile
+├── FileInfo              — [FileInfo] section
+├── DeviceInfo            — [DeviceInfo] section
+├── ObjectDictionary      — OD with ParameterValue entries per object
+├── DeviceCommissioning   — [DeviceCommissioning] section (node ID, baud rate)
+├── ConnectedModules      — [ConnectedModules] (modular devices)
+├── Comments              — [Comments] (optional)
+├── SupportedModules      — [ModuleInfo] (optional)
+├── DynamicChannels       — [DynamicChannels] (optional)
+├── Tools                 — [ToolInfo] sections (optional)
+└── AdditionalSections    — unknown/vendor-specific sections
+```
+
+---
+
+## Accessing Commissioning Data
+
+```csharp
+var dcf = CanOpenFile.ReadDcf("device_node3.dcf");
+var comm = dcf.DeviceCommissioning;
+
+Console.WriteLine($"Node ID:      {comm.NodeId}");          // 3
+Console.WriteLine($"Baudrate:     {comm.Baudrate} kbit/s"); // 500
+Console.WriteLine($"Node Name:    {comm.NodeName}");        // "SensorModule"
+Console.WriteLine($"Network Name: {comm.NetworkName}");
+Console.WriteLine($"Net Number:   {comm.NetNumber}");
+Console.WriteLine($"LSS Serial:   {comm.LssSerialNumber}");
+Console.WriteLine($"Manager:      {comm.CANopenManager}");
+```
+
+---
+
+## Accessing Parameter Values
+
+DCF objects carry a `ParameterValue` in addition to the `DefaultValue` from EDS:
+
+```csharp
+var dcf = CanOpenFile.ReadDcf("device.dcf");
+
+// Direct object access
+if (dcf.ObjectDictionary.Objects.TryGetValue(0x1017, out var heartbeat))
+{
+    Console.WriteLine($"Default:   {heartbeat.DefaultValue}");   // "0"
+    Console.WriteLine($"Parameter: {heartbeat.ParameterValue}"); // "1000"
+    Console.WriteLine($"Denotation: {heartbeat.Denotation}");   // optional label
+}
+
+// Sub-object parameter values
+if (dcf.ObjectDictionary.Objects.TryGetValue(0x1800, out var tpdoCom))
+{
+    if (tpdoCom.SubObjects.TryGetValue(0x01, out var cobId))
+    {
+        Console.WriteLine($"COB-ID: {cobId.ParameterValue}"); // e.g. "$NODEID+0x180"
+    }
+}
+```
+
+---
+
+## Modifying Parameter Values
+
+Use the extension methods for a clean, type-safe API:
+
+```csharp
+using EdsDcfNet.Extensions;
+
+var dcf = CanOpenFile.ReadDcf("device.dcf");
+
+// Set a VAR object value — returns true if object exists
+bool ok = dcf.ObjectDictionary.SetParameterValue(0x1017, "1000");
+
+// Set a sub-object value
+bool ok2 = dcf.ObjectDictionary.SetParameterValue(0x1800, subIndex: 0x02, "255");
+
+// Read a value
+string? value = dcf.ObjectDictionary.GetParameterValue(0x1017);
+string? subValue = dcf.ObjectDictionary.GetParameterValue(0x1800, subIndex: 0x02);
+```
+
+---
+
+## Writing a DCF File
+
+```csharp
+// Write to file (UTF-8 without BOM)
+CanOpenFile.WriteDcf(dcf, "output.dcf");
+
+// Write to string (for inspection, HTTP responses, etc.)
+string dcfContent = CanOpenFile.WriteDcfToString(dcf);
+Console.WriteLine(dcfContent);
+```
+
+**Output encoding:** UTF-8 without BOM. This is ASCII-compatible for standard content and preserves Unicode characters in vendor names and descriptions.
+
+---
+
+## Full Round-Trip Example
+
+```csharp
+using EdsDcfNet;
+using EdsDcfNet.Extensions;
+
+// Read
+var dcf = CanOpenFile.ReadDcf("original.dcf");
+
+// Modify
+dcf.ObjectDictionary.SetParameterValue(0x1017, "500");          // Heartbeat: 500 ms
+dcf.ObjectDictionary.SetParameterValue(0x1018, 0x01, "0x1234"); // Vendor ID
+dcf.DeviceCommissioning.NodeName = "UpdatedName";
+
+// Write back
+CanOpenFile.WriteDcf(dcf, "modified.dcf");
+```
+
+**Round-trip fidelity:** Unknown and vendor-specific sections are stored in `AdditionalSections` and written back unchanged — no data is lost.
+
+---
+
+## Updating File Metadata
+
+When writing a modified DCF, update the file metadata:
+
+```csharp
+using System.Globalization;
+
+dcf.FileInfo.ModificationDate = DateTime.Now.ToString("MM-dd-yyyy", CultureInfo.InvariantCulture);
+dcf.FileInfo.ModificationTime = DateTime.Now.ToString("hh:mmtt", CultureInfo.InvariantCulture);
+dcf.FileInfo.ModifiedBy = "MyTool v1.0";
+
+CanOpenFile.WriteDcf(dcf, "device_updated.dcf");
+```
+
+---
+
+## DCF vs EDS: Key Differences
+
+| Property | EDS (`ElectronicDataSheet`) | DCF (`DeviceConfigurationFile`) |
+|----------|-----------------------------|---------------------------------|
+| `DeviceCommissioning` | Not present | Always present (node ID, baud rate) |
+| `ParameterValue` on objects | Not present | Present for configured objects |
+| `Denotation` on objects | Not present | Optional label per object |
+| `ConnectedModules` | Not present | Present for modular devices |
+| Purpose | Template for any node | Configured for one specific node |
+
+---
+
+## Error Handling
+
+```csharp
+using EdsDcfNet.Exceptions;
+
+try
+{
+    var dcf = CanOpenFile.ReadDcf("device.dcf");
+}
+catch (EdsParseException ex)
+{
+    Console.WriteLine($"Parse error in section [{ex.SectionName}]: {ex.Message}");
+}
+
+try
+{
+    CanOpenFile.WriteDcf(dcf, "output.dcf");
+}
+catch (DcfWriteException ex)
+{
+    Console.WriteLine($"Write error: {ex.Message}");
+}
+```
+
+---
+
+## See Also
+
+- [[Reading EDS Files|Reading-EDS-Files]]
+- [[EDS to DCF Conversion|EDS-to-DCF-Conversion]]
+- [[Object Dictionary|Object-Dictionary]]
+- [[Working with CPJ Files|Working-with-CPJ-Files]]
+- [[Error Handling|Error-Handling]]

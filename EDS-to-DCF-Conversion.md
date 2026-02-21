@@ -1,0 +1,172 @@
+# EDS to DCF Conversion
+
+Converting an EDS file to a DCF file means creating a configured instance for a specific network node. The conversion assigns a node ID, baud rate, and node name, and evaluates any `$NODEID` formulas in the object dictionary.
+
+---
+
+## Basic Conversion
+
+```csharp
+using EdsDcfNet;
+
+var eds = CanOpenFile.ReadEds("device.eds");
+var dcf = CanOpenFile.EdsToDcf(eds, nodeId: 3, baudrate: 500, nodeName: "SensorModule");
+
+CanOpenFile.WriteDcf(dcf, "sensor_node3.dcf");
+```
+
+### Parameters
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `eds` | `ElectronicDataSheet` | Yes | Source EDS to convert |
+| `nodeId` | `byte` | Yes | Node address, must be in range **1–127** |
+| `baudrate` | `ushort` | No (default: `250`) | Baud rate in kbit/s (e.g. 125, 250, 500, 1000) |
+| `nodeName` | `string?` | No (default: `null`) | Human-readable name for the node |
+
+---
+
+## What Happens During Conversion
+
+1. **Deep copy** — A full copy of the EDS model is made so the original is not mutated.
+2. **`DeviceCommissioning` is created** — `NodeId`, `Baudrate`, and `NodeName` are set from the parameters.
+3. **`$NODEID` formulas are evaluated** — Values like `$NODEID+0x180` are computed with the given node ID and stored as concrete numbers.
+4. **`ParameterValue` is initialized** — Each object's `DefaultValue` is copied to `ParameterValue` (if `ParameterValue` was not already set).
+
+---
+
+## $NODEID Formula Evaluation
+
+CANopen devices use `$NODEID` formulas to compute node-relative addresses (e.g., COB-IDs). These are evaluated automatically during conversion:
+
+| EDS Value | Node ID | Result |
+|-----------|---------|--------|
+| `$NODEID` | 3 | `3` |
+| `$NODEID+0x180` | 3 | `387` (= `0x183`) |
+| `$NODEID+0x200` | 3 | `515` (= `0x203`) |
+| `$NODEID+0x600` | 3 | `1539` (= `0x603`) |
+
+```csharp
+// EDS has: DefaultValue = "$NODEID+0x180"
+// After EdsToDcf with nodeId=3:
+// ParameterValue = "387"
+```
+
+If a formula results in overflow or underflow, an `EdsParseException` is thrown.
+
+---
+
+## Node ID Validation
+
+The node ID must be in the valid CANopen range of **1 to 127**:
+
+```csharp
+// Valid
+var dcf = CanOpenFile.EdsToDcf(eds, nodeId: 1, baudrate: 250);
+var dcf = CanOpenFile.EdsToDcf(eds, nodeId: 127, baudrate: 250);
+
+// Invalid — throws ArgumentException
+var dcf = CanOpenFile.EdsToDcf(eds, nodeId: 0, baudrate: 250);   // 0 is not valid
+var dcf = CanOpenFile.EdsToDcf(eds, nodeId: 128, baudrate: 250); // 128 is out of range
+```
+
+---
+
+## Batch Conversion (Multiple Nodes)
+
+```csharp
+using EdsDcfNet;
+
+var eds = CanOpenFile.ReadEds("io_module.eds");
+
+// Create DCF for multiple nodes of the same device type
+for (byte nodeId = 2; nodeId <= 5; nodeId++)
+{
+    var dcf = CanOpenFile.EdsToDcf(eds, nodeId: nodeId, baudrate: 500,
+                                   nodeName: $"IO-Module-{nodeId}");
+    CanOpenFile.WriteDcf(dcf, $"io_node{nodeId}.dcf");
+}
+```
+
+Each call to `EdsToDcf` produces a fully independent DCF object (deep copy).
+
+---
+
+## Post-Conversion Customization
+
+After conversion, modify the DCF as needed before saving:
+
+```csharp
+using EdsDcfNet;
+using EdsDcfNet.Extensions;
+
+var eds = CanOpenFile.ReadEds("device.eds");
+var dcf = CanOpenFile.EdsToDcf(eds, nodeId: 4, baudrate: 500, nodeName: "Drive");
+
+// Override specific parameter values
+dcf.ObjectDictionary.SetParameterValue(0x1017, "1000");           // Heartbeat = 1000 ms
+dcf.ObjectDictionary.SetParameterValue(0x6000, 0x00, "8");        // Sub-count
+dcf.ObjectDictionary.SetParameterValue(0x6000, 0x01, "0xFF");     // Output byte
+
+// Update commissioning info
+dcf.DeviceCommissioning.NetworkName = "Production Line A";
+
+// Update file metadata
+dcf.FileInfo.ModifiedBy = "CommissioningTool v3.0";
+
+CanOpenFile.WriteDcf(dcf, "drive_node4_configured.dcf");
+```
+
+---
+
+## Keeping the Original EDS Intact
+
+`EdsToDcf` always deep-copies the EDS model, so the original is never modified:
+
+```csharp
+var eds = CanOpenFile.ReadEds("device.eds");
+
+var dcf2 = CanOpenFile.EdsToDcf(eds, nodeId: 2, baudrate: 250);
+var dcf5 = CanOpenFile.EdsToDcf(eds, nodeId: 5, baudrate: 500);
+
+// eds is unchanged — both DCFs are fully independent
+```
+
+---
+
+## Full Workflow: EDS → DCF → CPJ
+
+```csharp
+using EdsDcfNet;
+using EdsDcfNet.Models;
+
+// 1. Load device description
+var ioEds = CanOpenFile.ReadEds("io_module.eds");
+
+// 2. Create configured instances for each node
+var nodes = new (byte id, string name)[] { (2, "IO-Left"), (3, "IO-Right"), (4, "IO-Top") };
+foreach (var (id, name) in nodes)
+{
+    var dcf = CanOpenFile.EdsToDcf(ioEds, nodeId: id, baudrate: 500, nodeName: name);
+    CanOpenFile.WriteDcf(dcf, $"io_{id}.dcf");
+}
+
+// 3. Build network topology
+var project = new NodelistProject();
+var topology = new NetworkTopology { NetName = "Assembly Station" };
+foreach (var (id, name) in nodes)
+    topology.Nodes[id] = new NetworkNode { NodeId = id, Present = true, Name = name, DcfFileName = $"io_{id}.dcf" };
+
+project.Networks.Add(topology);
+CanOpenFile.WriteCpj(project, "assembly.cpj");
+```
+
+---
+
+## See Also
+
+- [[Reading EDS Files|Reading-EDS-Files]]
+- [[Reading and Writing DCF Files|Reading-and-Writing-DCF-Files]]
+- [[Working with CPJ Files|Working-with-CPJ-Files]]
+- [[Object Dictionary|Object-Dictionary]]
+- [[API Reference|API-Reference]]

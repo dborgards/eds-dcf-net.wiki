@@ -1,0 +1,228 @@
+# Architecture
+
+This page describes the internal architecture of EdsDcfNet. It is intended for contributors and tool integrators who need to understand the library's structure and design decisions.
+
+For a detailed ARC42 architecture document, see the [`docs/architecture/`](https://github.com/dborgards/eds-dcf-net/tree/main/docs/architecture) directory in the repository.
+
+---
+
+## Building Block Overview
+
+```
+EdsDcfNet (NuGet Package)
+│
+├── CanOpenFile          — Static facade (public API entry point)
+│
+├── Parsers/
+│   ├── IniParser        — Raw INI text → sections dictionary
+│   ├── EdsReader        — Sections → ElectronicDataSheet
+│   ├── DcfReader        — Sections → DeviceConfigurationFile (delegates to EdsReader)
+│   └── CpjReader        — Sections → NodelistProject
+│
+├── Writers/
+│   ├── DcfWriter        — DeviceConfigurationFile → INI text
+│   └── CpjWriter        — NodelistProject → INI text
+│
+├── Models/              — Domain model classes (data only, no logic)
+│
+├── Utilities/
+│   └── ValueConverter   — Number/boolean/AccessType parsing and formatting
+│
+├── Extensions/
+│   └── ObjectDictionaryExtensions — Convenience methods on ObjectDictionary
+│
+└── Exceptions/
+    ├── EdsParseException
+    └── DcfWriteException
+```
+
+---
+
+## Key Design Decisions
+
+### ADR-1: Static Facade (`CanOpenFile`)
+
+`CanOpenFile` is a **static class** with static methods. The library holds no state between calls — every call is self-contained. This makes usage simple:
+
+```csharp
+var eds = CanOpenFile.ReadEds("device.eds");  // no instantiation needed
+```
+
+**Trade-off:** Static methods are harder to mock in consumer unit tests. Use `ReadEdsFromString` / `WriteDcfToString` for testability without a file system.
+
+---
+
+### ADR-2: Custom INI Parser
+
+A **custom `IniParser`** is implemented instead of using an external library. Reasons:
+- Zero-dependency principle — no external NuGet packages
+- EDS/DCF only needs a subset of INI (sections, key-value pairs, `;` comments)
+- Full control over case-insensitive section lookups and parsing behavior
+
+---
+
+### ADR-3: Separate Models for EDS and DCF
+
+`ElectronicDataSheet` and `DeviceConfigurationFile` are **separate classes** (no inheritance):
+- EDS is a device template; DCF is a configured instance for one specific node
+- DCF always has `DeviceCommissioning`; EDS never does
+- The `EdsToDcf` conversion makes the transformation explicit and type-safe
+
+---
+
+### ADR-4: Multi-Targeting (`netstandard2.0` + `net10.0`)
+
+The library targets both `netstandard2.0` and `net10.0`:
+- `netstandard2.0` covers .NET Framework 4.6.1+, .NET Core 2.0+, Unity, Xamarin
+- `net10.0` enables compiler optimizations and modern APIs
+- Industrial applications frequently use older .NET versions
+
+---
+
+### ADR-5: Round-Trip Fidelity via `AdditionalSections`
+
+Unknown and vendor-specific INI sections are stored in `AdditionalSections` and written back unchanged during output. This ensures:
+- No data loss when reading and writing files created by other tools
+- Forward compatibility with future CiA specification versions
+- Tolerance for vendor extensions
+
+---
+
+### ADR-6: UTF-8 (without BOM) for File Output
+
+`DcfWriter` and `CpjWriter` write files in **UTF-8 without BOM**:
+- UTF-8 is ASCII-compatible for standard 7-bit content
+- Non-ASCII characters in vendor/device names are preserved
+- Reader and writer behavior stays symmetric
+
+---
+
+## Data Flow
+
+### Reading an EDS File
+
+```
+"device.eds" (file)
+    │
+    ▼
+IniParser.ParseFile()
+    │  Dictionary<string, Dictionary<string, string>>
+    ▼
+EdsReader.ParseEds()
+    ├── ParseFileInfo()         → EdsFileInfo
+    ├── ParseDeviceInfo()       → DeviceInfo
+    ├── ParseObjectDictionary() → ObjectDictionary
+    │     └── ParseObject()     → CanOpenObject + sub-objects
+    ├── ParseComments()         → Comments?
+    ├── ParseSupportedModules() → List<ModuleInfo>
+    └── ParseDynamicChannels()  → DynamicChannels?
+    │
+    ▼
+ElectronicDataSheet (model)
+```
+
+### Converting EDS to DCF
+
+```
+ElectronicDataSheet
+    │
+    ▼
+EdsToDcf()
+    ├── Deep copy of all model objects
+    ├── Create DeviceCommissioning (nodeId, baudrate, nodeName)
+    └── Evaluate $NODEID formulas via ValueConverter
+    │
+    ▼
+DeviceConfigurationFile (model)
+```
+
+### Writing a DCF File
+
+```
+DeviceConfigurationFile (model)
+    │
+    ▼
+DcfWriter.GenerateDcfContent()
+    ├── WriteFileInfo()
+    ├── WriteDeviceInfo()
+    ├── WriteDeviceCommissioning()
+    ├── WriteObjectLists()
+    ├── WriteObjects()         (with ParameterValue, Denotation)
+    ├── WriteSupportedModules()
+    └── WriteAdditionalSections()
+    │
+    ▼
+UTF-8 string / file
+```
+
+---
+
+## Number Format Processing
+
+`ValueConverter` handles all numeric conversions as specified in CiA DS 306:
+
+| Input | Format | Example |
+|-------|--------|---------|
+| Starts with `0x` / `0X` | Hexadecimal | `0x1A00` |
+| Starts with `0`, length > 1 | Octal | `0177` |
+| Starts with `$NODEID` | Formula | `$NODEID+0x200` |
+| Otherwise | Decimal | `1000` |
+
+All parsing uses `CultureInfo.InvariantCulture` to ensure culture independence.
+
+---
+
+## Parser Architecture (IniParser)
+
+`IniParser` is the foundation of all reading:
+
+1. Reads lines one by one (streaming, handles large files)
+2. Identifies `[SectionName]` headers
+3. Splits lines at the first `=` into key-value pairs
+4. Strips `;` comments
+5. Returns `Dictionary<string, Dictionary<string, string>>` with case-insensitive key lookups (`StringComparer.OrdinalIgnoreCase`)
+
+Section names are preserved as-is (original casing) in the outer dictionary, while lookups within a section are case-insensitive.
+
+---
+
+## Modular Device Support
+
+CANopen supports modular devices (bus couplers with pluggable I/O modules). The model represents this as:
+
+- `ElectronicDataSheet.SupportedModules` — available module types
+- `DeviceConfigurationFile.ConnectedModules` — actually plugged-in module slot numbers
+- `ModuleInfo.FixedObjects` — OD entries contributed by a module
+- `ModuleInfo.SubExtensions` — dynamic sub-index extensions per module slot
+
+---
+
+## Project Structure
+
+```
+eds-dcf-net/
+├── src/
+│   └── EdsDcfNet/
+│       ├── CanOpenFile.cs          # Public API facade
+│       ├── Models/                 # Data models
+│       ├── Parsers/                # EDS/DCF/CPJ parsers
+│       ├── Writers/                # DCF/CPJ writers
+│       ├── Utilities/              # ValueConverter
+│       ├── Extensions/             # ObjectDictionaryExtensions
+│       └── Exceptions/             # EdsParseException, DcfWriteException
+├── tests/                          # Unit and integration tests
+├── examples/
+│   └── EdsDcfNet.Examples/         # Example application
+└── docs/
+    ├── architecture/               # Full ARC42 documentation
+    └── cia/                        # CiA DS 306 specification
+```
+
+---
+
+## See Also
+
+- [ARC42 Architecture Documentation](https://github.com/dborgards/eds-dcf-net/tree/main/docs/architecture)
+- [[Contributing|Contributing]]
+- [[API Reference|API-Reference]]
+- [[Glossary|Glossary]]

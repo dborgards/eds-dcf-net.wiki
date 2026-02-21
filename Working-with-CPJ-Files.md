@@ -1,0 +1,219 @@
+# Working with CPJ Files
+
+A **Nodelist Project (CPJ)** file is a CiA 306-3 format that describes the complete network topology of a CANopen system. It lists all nodes with their node IDs, names, and associated DCF file references.
+
+CPJ files use the same INI-based syntax as EDS and DCF files.
+
+---
+
+## Reading a CPJ File
+
+```csharp
+using EdsDcfNet;
+
+// Read from file
+var cpj = CanOpenFile.ReadCpj("nodelist.cpj");
+
+// Read from string
+string content = File.ReadAllText("nodelist.cpj");
+var cpj = CanOpenFile.ReadCpjFromString(content);
+```
+
+---
+
+## The `NodelistProject` Model
+
+```
+NodelistProject
+├── Networks                 — List of NetworkTopology objects
+│   └── NetworkTopology
+│       ├── NetName          — Network name
+│       ├── NetRefd          — Optional reference (e.g., database ID)
+│       ├── EdsBaseName      — Optional base path for EDS/DCF files
+│       └── Nodes            — Dictionary<byte, NetworkNode> (key = node ID)
+│           └── NetworkNode
+│               ├── NodeId       — Node address (1–127)
+│               ├── Present      — Whether the node is physically present
+│               ├── Name         — Human-readable node name
+│               ├── Refd         — Optional reference
+│               └── DcfFileName  — Filename of the associated DCF
+└── AdditionalSections       — Unknown sections (preserved for round-trip)
+```
+
+---
+
+## Iterating Networks and Nodes
+
+```csharp
+var cpj = CanOpenFile.ReadCpj("production.cpj");
+
+foreach (var network in cpj.Networks)
+{
+    Console.WriteLine($"Network: {network.NetName}");
+
+    foreach (var (nodeId, node) in network.Nodes)
+    {
+        string status = node.Present ? "present" : "absent";
+        Console.WriteLine($"  [{nodeId:D3}] {node.Name,-20} ({status}) → {node.DcfFileName}");
+    }
+}
+```
+
+---
+
+## Creating a CPJ Programmatically
+
+```csharp
+using EdsDcfNet;
+using EdsDcfNet.Models;
+
+var project = new NodelistProject();
+
+var network = new NetworkTopology
+{
+    NetName = "Production Line 1",
+    EdsBaseName = "C:\\Config\\DCF\\"
+};
+
+network.Nodes[1] = new NetworkNode
+{
+    NodeId = 1,
+    Present = true,
+    Name = "PLC",
+    DcfFileName = "plc_node1.dcf"
+};
+
+network.Nodes[2] = new NetworkNode
+{
+    NodeId = 2,
+    Present = true,
+    Name = "Drive",
+    DcfFileName = "drive_node2.dcf"
+};
+
+network.Nodes[3] = new NetworkNode
+{
+    NodeId = 3,
+    Present = false,   // configured but not currently plugged in
+    Name = "Spare IO",
+    DcfFileName = "io_node3.dcf"
+};
+
+project.Networks.Add(network);
+```
+
+---
+
+## Writing a CPJ File
+
+```csharp
+// Write to file (UTF-8 without BOM, nodes ordered by node ID)
+CanOpenFile.WriteCpj(project, "network.cpj");
+
+// Write to string
+string cpjContent = CanOpenFile.WriteCpjToString(project);
+```
+
+**Ordering:** Nodes are written sorted by node ID. Multiple networks are written as `[Topology]`, `[Topology2]`, `[Topology3]`, etc.
+
+---
+
+## Multiple Networks
+
+A CPJ file can contain multiple network topologies:
+
+```csharp
+var project = new NodelistProject();
+
+project.Networks.Add(new NetworkTopology
+{
+    NetName = "Line A",
+    Nodes =
+    {
+        [1] = new NetworkNode { NodeId = 1, Present = true, Name = "PLC-A",   DcfFileName = "plc_a.dcf" },
+        [2] = new NetworkNode { NodeId = 2, Present = true, Name = "Drive-A", DcfFileName = "drive_a.dcf" }
+    }
+});
+
+project.Networks.Add(new NetworkTopology
+{
+    NetName = "Line B",
+    Nodes =
+    {
+        [1] = new NetworkNode { NodeId = 1, Present = true, Name = "PLC-B",   DcfFileName = "plc_b.dcf" },
+        [5] = new NetworkNode { NodeId = 5, Present = true, Name = "IO-B",    DcfFileName = "io_b.dcf" }
+    }
+});
+
+// Written as [Topology] and [Topology2] in the CPJ file
+CanOpenFile.WriteCpj(project, "multiline.cpj");
+```
+
+---
+
+## Finding a Node by ID
+
+```csharp
+var network = cpj.Networks.FirstOrDefault(n => n.NetName == "Production Line 1");
+
+if (network != null && network.Nodes.TryGetValue(3, out var node))
+{
+    Console.WriteLine($"Node 3: {node.Name}, DCF: {node.DcfFileName}");
+}
+```
+
+---
+
+## CPJ + DCF Workflow
+
+A typical workflow for configuring a network:
+
+```csharp
+using EdsDcfNet;
+using EdsDcfNet.Models;
+
+// 1. Read all EDS files and convert to DCF
+var plcEds  = CanOpenFile.ReadEds("plc.eds");
+var ioEds   = CanOpenFile.ReadEds("io_module.eds");
+
+var plcDcf  = CanOpenFile.EdsToDcf(plcEds,  nodeId: 1, baudrate: 500, nodeName: "PLC");
+var ioDcf   = CanOpenFile.EdsToDcf(ioEds,   nodeId: 2, baudrate: 500, nodeName: "IO Module");
+
+CanOpenFile.WriteDcf(plcDcf, "plc_node1.dcf");
+CanOpenFile.WriteDcf(ioDcf,  "io_node2.dcf");
+
+// 2. Create the network topology
+var project = new NodelistProject();
+project.Networks.Add(new NetworkTopology
+{
+    NetName = "My Network",
+    Nodes =
+    {
+        [1] = new NetworkNode { NodeId = 1, Present = true, Name = "PLC",       DcfFileName = "plc_node1.dcf" },
+        [2] = new NetworkNode { NodeId = 2, Present = true, Name = "IO Module", DcfFileName = "io_node2.dcf" }
+    }
+});
+CanOpenFile.WriteCpj(project, "my_network.cpj");
+```
+
+---
+
+## Round-Trip Fidelity
+
+Unknown CPJ sections are preserved in `AdditionalSections` and written back unchanged:
+
+```csharp
+var cpj = CanOpenFile.ReadCpj("vendor_tool.cpj");
+// Modify only what you need...
+CanOpenFile.WriteCpj(cpj, "vendor_tool_modified.cpj");
+// Vendor-specific sections are preserved
+```
+
+---
+
+## See Also
+
+- [[Reading EDS Files|Reading-EDS-Files]]
+- [[Reading and Writing DCF Files|Reading-and-Writing-DCF-Files]]
+- [[EDS to DCF Conversion|EDS-to-DCF-Conversion]]
+- [[API Reference|API-Reference]]

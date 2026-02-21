@@ -1,0 +1,185 @@
+# Contributing
+
+Thank you for your interest in contributing to EdsDcfNet!
+
+---
+
+## Branching Model
+
+This project uses a **`develop` → `main`** integration flow:
+
+```
+feat/my-feature ──┐
+fix/some-bug    ──┤──► develop ──► main
+refactor/xyz    ──┘      │           │
+                    beta pre-release  stable release
+```
+
+| Branch | Role |
+|--------|------|
+| `main` | Stable, production-ready. Every merge triggers a stable NuGet release. |
+| `develop` | Integration branch. Every merge triggers a beta NuGet pre-release (e.g. `1.5.0-beta.1`). |
+| `feat/*`, `fix/*`, `refactor/*` | Short-lived work branches, always branched from `develop`. |
+
+---
+
+## How to Contribute
+
+### 1. Fork and Clone
+
+```bash
+git clone https://github.com/dborgards/eds-dcf-net.git
+cd eds-dcf-net
+```
+
+### 2. Create a Branch from `develop`
+
+```bash
+git checkout develop
+git pull origin develop
+git checkout -b fix/my-fix
+```
+
+### 3. Make Your Changes
+
+- Follow the coding conventions of the existing codebase
+- All public API methods should be covered by tests
+- Use `CultureInfo.InvariantCulture` for all numeric/date parsing and formatting
+
+### 4. Run Tests Locally
+
+```bash
+dotnet test --configuration Release
+```
+
+All tests must pass before opening a PR.
+
+### 5. Open a Pull Request
+
+Open a PR targeting **`develop`** (not `main`). The CI pipeline will run the build and all tests.
+
+---
+
+## Commit Convention
+
+This project uses [Conventional Commits](https://www.conventionalcommits.org/). The `semantic-release` tool derives the next version number automatically from commit types.
+
+```
+<type>(<optional scope>): <description>
+```
+
+### Commit Types
+
+| Type | Version Bump | When to Use |
+|------|-------------|-------------|
+| `feat` | minor | New user-visible feature |
+| `fix` | patch | Bug fix |
+| `perf` | patch | Performance improvement |
+| `revert` | patch | Reverts a previous commit |
+| `docs` | — | Documentation only |
+| `refactor` | — | Internal restructuring, no behaviour change |
+| `test` | — | Adding or fixing tests |
+| `build` | — | Build scripts, dependencies |
+| `ci` | — | CI/CD configuration |
+| `chore` | — | Everything else |
+
+### Breaking Changes (Major Bump)
+
+Add a `BREAKING CHANGE` footer to the commit body:
+
+```
+feat: redesign public API
+
+BREAKING CHANGE: CanOpenFile.ReadEds now returns a Result type instead of throwing
+```
+
+### Examples
+
+```
+feat(cpj): add support for multiple network topologies
+fix(parser): handle missing [DeviceInfo] section gracefully
+test: add round-trip test for modular EDS files
+docs: document $NODEID formula evaluation
+```
+
+---
+
+## Release Process
+
+Releases are **fully automated** via `semantic-release`:
+
+| Trigger | Result |
+|---------|--------|
+| Merge PR into `develop` | Beta pre-release published to NuGet (e.g. `1.5.0-beta.1`) |
+| Merge `develop` into `main` | Stable release published to NuGet + GitHub Release created |
+
+Maintainers decide when to promote `develop` → `main`.
+
+---
+
+## Coding Guidelines
+
+### Culture Independence
+
+Always use `CultureInfo.InvariantCulture` for numeric and date operations:
+
+```csharp
+// Correct
+int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var result);
+value.ToString(CultureInfo.InvariantCulture);
+
+// Wrong — depends on system locale
+int.TryParse(value, out var result);
+value.ToString();
+```
+
+### Zero Dependencies
+
+Do not add external NuGet package dependencies to `EdsDcfNet`. The library must remain dependency-free. Utility code should be implemented directly.
+
+### Round-Trip Fidelity
+
+When adding support for new EDS/DCF sections:
+1. Map known fields to typed model properties
+2. Store unknown keys in `AdditionalSections` to preserve them during write
+
+### Test Coverage
+
+- Every new parser feature needs a positive and a negative test case
+- Use `ReadEdsFromString` / `ReadDcfFromString` for in-memory test fixtures
+- Aim for round-trip tests: read → modify → write → read back → assert
+
+---
+
+## Building from Source
+
+```bash
+# Restore packages
+dotnet restore
+
+# Build
+dotnet build --configuration Release
+
+# Run tests
+dotnet test --configuration Release
+
+# Run examples
+dotnet run --project examples/EdsDcfNet.Examples
+```
+
+**Requirements:** .NET SDK 10.0 or higher
+
+---
+
+## Reporting Issues
+
+- Bug reports and feature requests: [GitHub Issues](https://github.com/dborgards/eds-dcf-net/issues)
+- Security vulnerabilities: see [SECURITY.md](https://github.com/dborgards/eds-dcf-net/blob/main/SECURITY.md) for the responsible disclosure process
+
+---
+
+## See Also
+
+- [[Architecture|Architecture]]
+- [[API Reference|API-Reference]]
+- [CONTRIBUTING.md](https://github.com/dborgards/eds-dcf-net/blob/main/CONTRIBUTING.md) in the repository
