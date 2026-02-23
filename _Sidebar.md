@@ -4,31 +4,32 @@
 
 ---
 
-### Einstieg
+### Getting Started
 - [[Installation & Setup|Getting-Started]]
+- [[Quick Start Examples|Getting-Started#quick-start]]
 
 ---
 
-### Dateiformate
-- [[EDS-Dateien lesen|Reading-EDS-Files]]
-- [[DCF-Dateien lesen & schreiben|Reading-and-Writing-DCF-Files]]
-- [[CPJ-Dateien verwenden|Working-with-CPJ-Files]]
-- [[EDS → DCF Konvertierung|EDS-to-DCF-Conversion]]
+### Working with Files
+- [[Reading EDS Files|Reading-EDS-Files]]
+- [[Reading and Writing DCF Files|Reading-and-Writing-DCF-Files]]
+- [[Working with CPJ Files|Working-with-CPJ-Files]]
+- [[EDS to DCF Conversion|EDS-to-DCF-Conversion]]
 
 ---
 
-### Datenmodell
+### Data Model
 - [[Object Dictionary|Object-Dictionary]]
 
 ---
 
-### Referenz
-- [[API-Referenz|API-Reference]]
-- [[Fehlerbehandlung|Error-Handling]]
-- [[Glossar|Glossary]]
+### Reference
+- [[API Reference|API-Reference]]
+- [[Error Handling|Error-Handling]]
+- [[Glossary|Glossary]]
 
 ---
 
-### Entwicklung
-- [[Architektur|Architecture]]
-- [[Beitragen|Contributing]]
+### Development
+- [[Architecture|Architecture]]
+- [[Contributing|Contributing]]
