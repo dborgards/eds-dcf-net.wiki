@@ -141,6 +141,98 @@ string WriteCpjToString(NodelistProject cpj)
 
 ---
 
+### XDD Methods
+
+#### `ReadXdd(string filePath)`
+Reads and parses a CiA 311 XDD (XML Device Description) file.
+
+```csharp
+ElectronicDataSheet ReadXdd(string filePath)
+```
+
+**Returns:** `ElectronicDataSheet` (same model as EDS; `ApplicationProcess` property populated when present)
+**Throws:** `EdsParseException` on parse errors, `IOException` on file access errors
+
+---
+
+#### `ReadXddFromString(string content)`
+Parses an XDD from a string.
+
+```csharp
+ElectronicDataSheet ReadXddFromString(string content)
+```
+
+**Returns:** `ElectronicDataSheet`
+**Throws:** `EdsParseException` on parse errors
+
+---
+
+#### `WriteXdd(ElectronicDataSheet xdd, string filePath)`
+Serializes an `ElectronicDataSheet` to a CiA 311 XDD file.
+
+```csharp
+void WriteXdd(ElectronicDataSheet xdd, string filePath)
+```
+
+---
+
+#### `WriteXddToString(ElectronicDataSheet xdd)`
+Serializes an `ElectronicDataSheet` to an XDD string.
+
+```csharp
+string WriteXddToString(ElectronicDataSheet xdd)
+```
+
+**Returns:** The XDD file content as a string
+
+---
+
+### XDC Methods
+
+#### `ReadXdc(string filePath)`
+Reads and parses a CiA 311 XDC (XML Device Configuration) file.
+
+```csharp
+DeviceConfigurationFile ReadXdc(string filePath)
+```
+
+**Returns:** `DeviceConfigurationFile` (same model as DCF)
+**Throws:** `EdsParseException` on parse errors, `IOException` on file access errors
+
+---
+
+#### `ReadXdcFromString(string content)`
+Parses an XDC from a string.
+
+```csharp
+DeviceConfigurationFile ReadXdcFromString(string content)
+```
+
+**Returns:** `DeviceConfigurationFile`
+**Throws:** `EdsParseException` on parse errors
+
+---
+
+#### `WriteXdc(DeviceConfigurationFile xdc, string filePath)`
+Serializes a `DeviceConfigurationFile` to a CiA 311 XDC file.
+
+```csharp
+void WriteXdc(DeviceConfigurationFile xdc, string filePath)
+```
+
+---
+
+#### `WriteXdcToString(DeviceConfigurationFile xdc)`
+Serializes a `DeviceConfigurationFile` to an XDC string.
+
+```csharp
+string WriteXdcToString(DeviceConfigurationFile xdc)
+```
+
+**Returns:** The XDC file content as a string
+
+---
+
 ### Conversion
 
 #### `EdsToDcf(ElectronicDataSheet eds, byte nodeId, ushort baudrate, string? nodeName)`
@@ -180,6 +272,7 @@ DeviceConfigurationFile EdsToDcf(
 | `DynamicChannels` | `DynamicChannels?` | CiA 302-4 dynamic channels |
 | `Tools` | `List<ToolInfo>` | Tool sections |
 | `AdditionalSections` | `Dictionary<string, Dictionary<string, string>>` | Unknown sections |
+| `ApplicationProcess` | `ApplicationProcess?` | Typed CiA 311 §6.4.5 model; `null` for EDS files or when element is absent |
 
 ---
 
@@ -284,6 +377,23 @@ All properties of `ElectronicDataSheet`, plus:
 
 ---
 
+### `ApplicationProcess`
+
+Populated when reading XDD/XDC files that contain an `ApplicationProcess` element (CiA 311 §6.4.5).
+
+| Property | Type | Description |
+|----------|------|-------------|
+| `ParameterList` | `List<ApParameter>` | Device parameters (mandatory when element present) |
+| `DataTypeList` | `ApDataTypeList?` | Complex type definitions (arrays, structs, enums, derived) |
+| `FunctionTypeList` | `List<ApFunctionType>` | Function type definitions |
+| `FunctionInstanceList` | `ApFunctionInstanceList?` | Function instances |
+| `TemplateList` | `ApTemplateList?` | Parameter and allowed-value templates |
+| `ParameterGroupList` | `List<ApParameterGroup>` | Parameter groups for HMI classification |
+
+See [[Reading and Writing XDD/XDC Files|Reading-and-Writing-XDD-XDC-Files]] for full usage examples.
+
+---
+
 ## Extension Methods (`ObjectDictionaryExtensions`)
 
 ```csharp
@@ -318,6 +428,7 @@ using EdsDcfNet.Extensions;
 - [[Getting Started|Getting-Started]]
 - [[Reading EDS Files|Reading-EDS-Files]]
 - [[Reading and Writing DCF Files|Reading-and-Writing-DCF-Files]]
+- [[Reading and Writing XDD/XDC Files|Reading-and-Writing-XDD-XDC-Files]]
 - [[Working with CPJ Files|Working-with-CPJ-Files]]
 - [[EDS to DCF Conversion|EDS-to-DCF-Conversion]]
 - [[Object Dictionary|Object-Dictionary]]

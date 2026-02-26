@@ -14,6 +14,7 @@
 - [[Reading EDS Files|Reading-EDS-Files]]
 - [[Reading and Writing DCF Files|Reading-and-Writing-DCF-Files]]
 - [[Working with CPJ Files|Working-with-CPJ-Files]]
+- [[Reading & Writing XDD/XDC|Reading-and-Writing-XDD-XDC-Files]]
 - [[EDS to DCF Conversion|EDS-to-DCF-Conversion]]
 
 ---

@@ -6,6 +6,9 @@ Terms used in EdsDcfNet, CANopen, and CiA DS 306.
 
 ## A
 
+**ApplicationProcess**
+A model element in CiA 311 XDD/XDC files (§6.4.5) that describes device parameters at the application level, independently of the communication protocol. Includes a parameter list, data type definitions, function types, function instances, and parameter groups. Represented as `ElectronicDataSheet.ApplicationProcess` (`null` for EDS files).
+
 **AccessType**
 The access permission for an Object Dictionary entry. Values: `ro` (read only), `wo` (write only), `rw` (read/write), `rwr` (read/write input), `rww` (read/write output), `const` (constant).
 
@@ -37,6 +40,9 @@ An extension to CANopen for safety-critical applications, defined in EN 50325-5.
 
 **CiA (CAN in Automation e.V.)**
 International manufacturer and user association that maintains the CANopen specifications.
+
+**CiA 311**
+The CiA specification for XML Device Descriptions (XDD) and XML Device Configurations (XDC). Defines an XML-schema-based alternative to the INI-based EDS/DCF formats, including the `ApplicationProcess` model for application-level parameter description (§6.4.5).
 
 **CiA DS 306**
 The CiA specification for Electronic Data Sheets (EDS) and Device Configuration Files (DCF) for CANopen devices. EdsDcfNet implements version 1.4.0 (December 15, 2021).
@@ -183,8 +189,19 @@ A unique manufacturer identifier assigned by CiA to vendors. Used in the `[Devic
 
 ---
 
+## X
+
+**XDC (XML Device Configuration)**
+A CiA 311 XML file that is the configured instance of an XDD for a specific network node. Contains an object dictionary with actual parameter values, commissioning data (node ID, baud rate), and an optional `ApplicationProcess` element. The XML equivalent of DCF.
+
+**XDD (XML Device Description)**
+A CiA 311 XML file describing a CANopen device's communication capabilities and configurable parameters. The XML equivalent of EDS. May contain an `ApplicationProcess` element (§6.4.5) for application-level parameter description.
+
+---
+
 ## See Also
 
 - [[Architecture|Architecture]]
 - [[API Reference|API-Reference]]
+- [[Reading and Writing XDD/XDC Files|Reading-and-Writing-XDD-XDC-Files]]
 - [CiA DS 306 Specification](https://www.can-cia.org/) (CiA member access)

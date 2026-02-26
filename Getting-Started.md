@@ -75,6 +75,40 @@ var dcf = CanOpenFile.EdsToDcf(eds, nodeId: 2, baudrate: 500, nodeName: "MyDevic
 CanOpenFile.WriteDcf(dcf, "device_node2.dcf");
 ```
 
+### Reading an XDD File (CiA 311 XML)
+
+```csharp
+using EdsDcfNet;
+
+// Read XDD file — returns the same ElectronicDataSheet model as ReadEds
+var xdd = CanOpenFile.ReadXdd("device.xdd");
+
+Console.WriteLine($"Device: {xdd.DeviceInfo.ProductName}");
+Console.WriteLine($"Vendor: {xdd.DeviceInfo.VendorName}");
+
+// Optional: access the typed ApplicationProcess model (CiA 311 §6.4.5)
+if (xdd.ApplicationProcess is { } ap)
+{
+    foreach (var param in ap.ParameterList)
+    {
+        var name = param.LabelGroup.GetDisplayName() ?? param.UniqueId;
+        Console.WriteLine($"Parameter: {name}");
+    }
+}
+```
+
+### Reading an XDC File (CiA 311 XML)
+
+```csharp
+using EdsDcfNet;
+
+// Read XDC file — returns the same DeviceConfigurationFile model as ReadDcf
+var xdc = CanOpenFile.ReadXdc("configured_device.xdc");
+
+Console.WriteLine($"Node ID:  {xdc.DeviceCommissioning.NodeId}");
+Console.WriteLine($"Baudrate: {xdc.DeviceCommissioning.Baudrate} kbit/s");
+```
+
 ### Working with Nodelist Projects (CPJ)
 
 ```csharp
@@ -107,6 +141,18 @@ project.Networks.Add(new NetworkTopology
 CanOpenFile.WriteCpj(project, "network.cpj");
 ```
 
+### Writing XDD / XDC Files
+
+```csharp
+// Write to XDD/XDC file
+CanOpenFile.WriteXdd(xdd, "device_output.xdd");
+CanOpenFile.WriteXdc(xdc, "configured_output.xdc");
+
+// Write to string
+string xddContent = CanOpenFile.WriteXddToString(xdd);
+string xdcContent = CanOpenFile.WriteXdcToString(xdc);
+```
+
 ---
 
 ## Working with Strings (No File System)
@@ -134,6 +180,7 @@ string cpjContent = CanOpenFile.WriteCpjToString(project);
 
 - [[Reading EDS Files|Reading-EDS-Files]] — detailed EDS parsing
 - [[Reading and Writing DCF Files|Reading-and-Writing-DCF-Files]] — full DCF workflow
+- [[Reading and Writing XDD/XDC Files|Reading-and-Writing-XDD-XDC-Files]] — CiA 311 XML formats and ApplicationProcess
 - [[Working with CPJ Files|Working-with-CPJ-Files]] — network topology
 - [[Object Dictionary|Object-Dictionary]] — access and modify OD entries
 - [[EDS to DCF Conversion|EDS-to-DCF-Conversion]] — conversion options

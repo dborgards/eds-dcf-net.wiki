@@ -15,15 +15,22 @@ EdsDcfNet (NuGet Package)
 │
 ├── Parsers/
 │   ├── IniParser        — Raw INI text → sections dictionary
-│   ├── EdsReader        — Sections → ElectronicDataSheet
-│   ├── DcfReader        — Sections → DeviceConfigurationFile (delegates to EdsReader)
-│   └── CpjReader        — Sections → NodelistProject
+│   ├── EdsReader        — INI sections → ElectronicDataSheet
+│   ├── DcfReader        — INI sections → DeviceConfigurationFile (delegates to EdsReader)
+│   ├── CpjReader        — INI sections → NodelistProject
+│   ├── XddReader        — XML → ElectronicDataSheet (CiA 311; populates ApplicationProcess)
+│   └── XdcReader        — XML → DeviceConfigurationFile (CiA 311)
 │
 ├── Writers/
 │   ├── DcfWriter        — DeviceConfigurationFile → INI text
-│   └── CpjWriter        — NodelistProject → INI text
+│   ├── CpjWriter        — NodelistProject → INI text
+│   ├── XddWriter        — ElectronicDataSheet → XML (CiA 311)
+│   └── XdcWriter        — DeviceConfigurationFile → XML (CiA 311)
 │
 ├── Models/              — Domain model classes (data only, no logic)
+│   ├── ElectronicDataSheet / DeviceConfigurationFile
+│   ├── ApplicationProcess + Ap* types  (CiA 311 §6.4.5)
+│   └── ... (DeviceInfo, ObjectDictionary, NodelistProject, …)
 │
 ├── Utilities/
 │   └── ValueConverter   — Number/boolean/AccessType parsing and formatting
@@ -70,7 +77,17 @@ A **custom `IniParser`** is implemented instead of using an external library. Re
 
 ---
 
-### ADR-4: Multi-Targeting (`netstandard2.0` + `net10.0`)
+### ADR-4: Unified Model for INI and XML Formats
+
+`ElectronicDataSheet` and `DeviceConfigurationFile` are reused for both INI formats (EDS/DCF) and XML formats (XDD/XDC):
+- `XddReader` and `XdcReader` populate the same model as `EdsReader` and `DcfReader`
+- `ApplicationProcess` is the only XDD/XDC-exclusive property — it is `null` for EDS/DCF
+- Consumer code can work uniformly with the model regardless of source format
+- `EdsToDcf` conversion works on XDD-sourced models exactly as on EDS-sourced models
+
+---
+
+### ADR-5 (formerly ADR-4): Multi-Targeting (`netstandard2.0` + `net10.0`)
 
 The library targets both `netstandard2.0` and `net10.0`:
 - `netstandard2.0` covers .NET Framework 4.6.1+, .NET Core 2.0+, Unity, Xamarin
@@ -118,7 +135,27 @@ EdsReader.ParseEds()
     └── ParseDynamicChannels()  → DynamicChannels?
     │
     ▼
-ElectronicDataSheet (model)
+ElectronicDataSheet (model)          ApplicationProcess = null
+```
+
+### Reading an XDD File
+
+```
+"device.xdd" (file)
+    │
+    ▼
+XddReader.ReadFile()          — XML parsing via System.Xml.Linq
+    ├── ParseDeviceInfo()         → DeviceInfo
+    ├── ParseObjectDictionary()   → ObjectDictionary
+    ├── ParseModuleInfo()         → List<ModuleInfo>
+    └── ParseApplicationProcess() → ApplicationProcess?
+          ├── ParseParameterList()    → List<ApParameter>
+          ├── ParseDataTypeList()     → ApDataTypeList?
+          ├── ParseFunctionTypes()    → List<ApFunctionType>
+          └── ParseParameterGroups() → List<ApParameterGroup>
+    │
+    ▼
+ElectronicDataSheet (model)          ApplicationProcess = <parsed model | null>
 ```
 
 ### Converting EDS to DCF
@@ -204,9 +241,9 @@ eds-dcf-net/
 ├── src/
 │   └── EdsDcfNet/
 │       ├── CanOpenFile.cs          # Public API facade
-│       ├── Models/                 # Data models
-│       ├── Parsers/                # EDS/DCF/CPJ parsers
-│       ├── Writers/                # DCF/CPJ writers
+│       ├── Models/                 # Data models (incl. ApplicationProcess + Ap* types)
+│       ├── Parsers/                # EDS/DCF/CPJ/XDD/XDC parsers
+│       ├── Writers/                # DCF/CPJ/XDD/XDC writers
 │       ├── Utilities/              # ValueConverter
 │       ├── Extensions/             # ObjectDictionaryExtensions
 │       └── Exceptions/             # EdsParseException, DcfWriteException
