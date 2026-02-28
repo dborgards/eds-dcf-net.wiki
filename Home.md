@@ -28,7 +28,7 @@ EdsDcfNet lets you read, write, create, and convert all five file formats from C
 
 | Feature | Description |
 |---------|-------------|
-| Read EDS | Complete parsing of Electronic Data Sheets |
+| Read & Write EDS | Parse and generate Electronic Data Sheets |
 | Read & Write DCF | Process and create Device Configuration Files |
 | Read & Write CPJ | Parse and create Nodelist Project files |
 | Read & Write XDD | CiA 311 XML Device Description (with `ApplicationProcess` support) |
@@ -51,6 +51,7 @@ EdsDcfNet lets you read, write, create, and convert all five file formats from C
 
 ### Working with Files
 - [[Reading EDS Files|Reading-EDS-Files]]
+- [[Writing EDS Files|Reading-EDS-Files#writing-eds-files]]
 - [[Reading and Writing DCF Files|Reading-and-Writing-DCF-Files]]
 - [[Working with CPJ Files|Working-with-CPJ-Files]]
 - [[Reading and Writing XDD/XDC Files|Reading-and-Writing-XDD-XDC-Files]]

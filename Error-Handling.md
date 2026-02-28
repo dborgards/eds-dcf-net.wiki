@@ -62,6 +62,29 @@ catch (DcfWriteException ex)
 
 ---
 
+### `EdsWriteException`
+
+Thrown when an error occurs during EDS serialization.
+
+```csharp
+try
+{
+    CanOpenFile.WriteEds(eds, "output.eds");
+}
+catch (EdsWriteException ex)
+{
+    Console.WriteLine($"Write error: {ex.Message}");
+    Console.WriteLine($"Section:     {ex.SectionName}");
+}
+```
+
+| Property | Type | Description |
+|----------|------|-------------|
+| `Message` | `string` | Human-readable error description |
+| `SectionName` | `string?` | Section being written when the error occurred |
+
+---
+
 ### `ArgumentException` (Standard .NET)
 
 Thrown for invalid input parameters validated at the API boundary:
@@ -170,6 +193,25 @@ public static bool SafeWriteDcf(DeviceConfigurationFile dcf, string path)
     catch (DcfWriteException ex)
     {
         Console.Error.WriteLine($"[ERROR] Failed to write DCF: {ex.Message}");
+        return false;
+    }
+    catch (IOException ex)
+    {
+        Console.Error.WriteLine($"[ERROR] IO error writing '{path}': {ex.Message}");
+        return false;
+    }
+}
+
+public static bool SafeWriteEds(ElectronicDataSheet eds, string path)
+{
+    try
+    {
+        CanOpenFile.WriteEds(eds, path);
+        return true;
+    }
+    catch (EdsWriteException ex)
+    {
+        Console.Error.WriteLine($"[ERROR] Failed to write EDS: {ex.Message}");
         return false;
     }
     catch (IOException ex)

@@ -44,6 +44,29 @@ ElectronicDataSheet ReadEdsFromString(string content)
 
 ---
 
+#### `WriteEds(ElectronicDataSheet eds, string filePath)`
+Serializes an `ElectronicDataSheet` to an EDS file (UTF-8 without BOM).
+
+```csharp
+void WriteEds(ElectronicDataSheet eds, string filePath)
+```
+
+**Throws:** `EdsWriteException` on serialization errors, `IOException` on file access errors
+
+---
+
+#### `WriteEdsToString(ElectronicDataSheet eds)`
+Serializes an `ElectronicDataSheet` to a string.
+
+```csharp
+string WriteEdsToString(ElectronicDataSheet eds)
+```
+
+**Returns:** The EDS file content as a string
+**Throws:** `EdsWriteException` on serialization errors
+
+---
+
 ### DCF Methods
 
 #### `ReadDcf(string filePath)`
@@ -419,6 +442,7 @@ using EdsDcfNet.Extensions;
 | Exception | Namespace | Description |
 |-----------|-----------|-------------|
 | `EdsParseException` | `EdsDcfNet.Exceptions` | Parse error with optional `LineNumber` and `SectionName` |
+| `EdsWriteException` | `EdsDcfNet.Exceptions` | EDS write error with optional `SectionName` |
 | `DcfWriteException` | `EdsDcfNet.Exceptions` | Write error with optional `SectionName` |
 
 ---

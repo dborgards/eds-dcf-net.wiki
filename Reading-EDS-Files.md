@@ -19,6 +19,27 @@ var eds = CanOpenFile.ReadEdsFromString(content);
 
 ---
 
+## Writing EDS Files
+
+You can serialize an `ElectronicDataSheet` back to disk or to a string:
+
+```csharp
+using EdsDcfNet;
+
+var eds = CanOpenFile.ReadEds("device.eds");
+eds.FileInfo.FileRevision++;
+
+// Write to file
+CanOpenFile.WriteEds(eds, "device_updated.eds");
+
+// Write to string
+string edsContent = CanOpenFile.WriteEdsToString(eds);
+```
+
+`WriteEds` preserves unknown/vendor-specific sections from `AdditionalSections` to keep round-trip fidelity.
+
+---
+
 ## The `ElectronicDataSheet` Model
 
 `ReadEds` returns an `ElectronicDataSheet` object with the following structure:

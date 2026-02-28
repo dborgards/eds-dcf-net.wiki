@@ -22,6 +22,7 @@ EdsDcfNet (NuGet Package)
 │   └── XdcReader        — XML → DeviceConfigurationFile (CiA 311)
 │
 ├── Writers/
+│   ├── EdsWriter        — ElectronicDataSheet → INI text
 │   ├── DcfWriter        — DeviceConfigurationFile → INI text
 │   ├── CpjWriter        — NodelistProject → INI text
 │   ├── XddWriter        — ElectronicDataSheet → XML (CiA 311)
@@ -40,6 +41,7 @@ EdsDcfNet (NuGet Package)
 │
 └── Exceptions/
     ├── EdsParseException
+    ├── EdsWriteException
     └── DcfWriteException
 ```
 
@@ -55,7 +57,7 @@ EdsDcfNet (NuGet Package)
 var eds = CanOpenFile.ReadEds("device.eds");  // no instantiation needed
 ```
 
-**Trade-off:** Static methods are harder to mock in consumer unit tests. Use `ReadEdsFromString` / `WriteDcfToString` for testability without a file system.
+**Trade-off:** Static methods are harder to mock in consumer unit tests. Use `ReadEdsFromString` / `WriteEdsToString` and `WriteDcfToString` for testability without a file system.
 
 ---
 
@@ -243,10 +245,10 @@ eds-dcf-net/
 │       ├── CanOpenFile.cs          # Public API facade
 │       ├── Models/                 # Data models (incl. ApplicationProcess + Ap* types)
 │       ├── Parsers/                # EDS/DCF/CPJ/XDD/XDC parsers
-│       ├── Writers/                # DCF/CPJ/XDD/XDC writers
+│       ├── Writers/                # EDS/DCF/CPJ/XDD/XDC writers
 │       ├── Utilities/              # ValueConverter
 │       ├── Extensions/             # ObjectDictionaryExtensions
-│       └── Exceptions/             # EdsParseException, DcfWriteException
+│       └── Exceptions/             # EdsParseException, EdsWriteException, DcfWriteException
 ├── tests/                          # Unit and integration tests
 ├── examples/
 │   └── EdsDcfNet.Examples/         # Example application

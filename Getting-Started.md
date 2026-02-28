@@ -52,6 +52,17 @@ Console.WriteLine($"Order:    {eds.DeviceInfo.OrderCode}");
 Console.WriteLine($"Objects:  {eds.ObjectDictionary.Objects.Count}");
 ```
 
+### Writing an EDS File
+
+```csharp
+using EdsDcfNet;
+
+var eds = CanOpenFile.ReadEds("device.eds");
+eds.FileInfo.FileRevision++;
+
+CanOpenFile.WriteEds(eds, "device_updated.eds");
+```
+
 ### Reading a DCF File
 
 ```csharp
