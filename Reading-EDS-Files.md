@@ -10,11 +10,11 @@ An **Electronic Data Sheet (EDS)** is an INI-format file that describes the comm
 using EdsDcfNet;
 
 // Read from file
-var eds = CanOpenFile.ReadEds("device.eds");
+var eds = CanOpenFile.Eds.ReadFile("device.eds");
 
 // Read from string (useful for testing or in-memory processing)
 string content = File.ReadAllText("device.eds");
-var eds = CanOpenFile.ReadEdsFromString(content);
+var eds = CanOpenFile.Eds.ReadString(content);
 ```
 
 ---
@@ -26,23 +26,23 @@ You can serialize an `ElectronicDataSheet` back to disk or to a string:
 ```csharp
 using EdsDcfNet;
 
-var eds = CanOpenFile.ReadEds("device.eds");
+var eds = CanOpenFile.Eds.ReadFile("device.eds");
 eds.FileInfo.FileRevision++;
 
 // Write to file
-CanOpenFile.WriteEds(eds, "device_updated.eds");
+CanOpenFile.Eds.WriteFile(eds, "device_updated.eds");
 
 // Write to string
-string edsContent = CanOpenFile.WriteEdsToString(eds);
+string edsContent = CanOpenFile.Eds.WriteToString(eds);
 ```
 
-`WriteEds` preserves unknown/vendor-specific sections from `AdditionalSections` to keep round-trip fidelity.
+`Eds.WriteFile` preserves unknown/vendor-specific sections from `AdditionalSections` to keep round-trip fidelity.
 
 ---
 
 ## The `ElectronicDataSheet` Model
 
-`ReadEds` returns an `ElectronicDataSheet` object with the following structure:
+`Eds.ReadFile` returns an `ElectronicDataSheet` object with the following structure:
 
 ```
 ElectronicDataSheet
@@ -61,7 +61,7 @@ ElectronicDataSheet
 ## Accessing Device Information
 
 ```csharp
-var eds = CanOpenFile.ReadEds("device.eds");
+var eds = CanOpenFile.Eds.ReadFile("device.eds");
 
 // File metadata
 Console.WriteLine(eds.FileInfo.FileName);         // "device.eds"
@@ -94,7 +94,7 @@ Console.WriteLine(br.BaudRate1000);  // false
 ## Accessing the Object Dictionary
 
 ```csharp
-var eds = CanOpenFile.ReadEds("device.eds");
+var eds = CanOpenFile.Eds.ReadFile("device.eds");
 var od = eds.ObjectDictionary;
 
 // Object index lists
@@ -165,7 +165,7 @@ var rpdoMappings = od.GetPdoMappingParameters(transmit: false);
 For modular CANopen devices (bus couplers with pluggable I/O modules):
 
 ```csharp
-var eds = CanOpenFile.ReadEds("bus_coupler.eds");
+var eds = CanOpenFile.Eds.ReadFile("bus_coupler.eds");
 
 Console.WriteLine($"Supported modules: {eds.SupportedModules.Count}");
 foreach (var module in eds.SupportedModules)
@@ -183,7 +183,7 @@ foreach (var module in eds.SupportedModules)
 | Aspect | Behavior |
 |--------|----------|
 | **Number formats** | Decimal (`42`), hexadecimal (`0x1A00`), octal (`0177`) all supported |
-| **$NODEID formulas** | Stored as-is in EDS; evaluated during `EdsToDcf` |
+| **$NODEID formulas** | Stored as-is in EDS; evaluated during `ConvertToDcf` |
 | **Unknown sections** | Preserved in `AdditionalSections` — no data loss |
 | **FileInfo section** | Optional — if missing, `FileInfo` properties have default values |
 | **DeviceInfo section** | Mandatory — missing section throws `EdsParseException` |
@@ -199,7 +199,7 @@ using EdsDcfNet.Exceptions;
 
 try
 {
-    var eds = CanOpenFile.ReadEds("device.eds");
+    var eds = CanOpenFile.Eds.ReadFile("device.eds");
 }
 catch (EdsParseException ex)
 {

@@ -1,270 +1,108 @@
 # API Reference
 
-The public API surface of EdsDcfNet. All operations are available through the static `CanOpenFile` facade class plus extension methods on `ObjectDictionary`.
+The public API surface of EdsDcfNet (v1.9.0). All file operations are available through format-specific entry points on the static `CanOpenFile` class, plus extension methods on `ObjectDictionary`.
 
 ---
 
 ## `CanOpenFile` — Main Entry Point
 
-`CanOpenFile` is a **static class** with no state. Every method is self-contained.
+`CanOpenFile` is a **static class** with no state. For new code, use the format entry points below instead of the legacy `Read*` / `Write*` / `EdsToDcf` facade methods (those remain for backward compatibility but are marked `[Obsolete]` when they only supply default parameters).
 
 ```csharp
 using EdsDcfNet;
 ```
 
+| Entry point | Model type | Example |
+|-------------|------------|---------|
+| `CanOpenFile.Eds` | `ElectronicDataSheet` | `CanOpenFile.Eds.ReadFile("device.eds")` |
+| `CanOpenFile.Dcf` | `DeviceConfigurationFile` | `CanOpenFile.Dcf.WriteFile(dcf, "out.dcf")` |
+| `CanOpenFile.Cpj` | `NodelistProject` | `CanOpenFile.Cpj.ReadFile("network.cpj")` |
+| `CanOpenFile.Xdd` | `ElectronicDataSheet` | `CanOpenFile.Xdd.ReadFile("device.xdd")` |
+| `CanOpenFile.Xdc` | `DeviceConfigurationFile` | `CanOpenFile.Xdc.ReadFile("device.xdc")` |
+
 ---
 
-### EDS Methods
+## Format Entry Point Methods
 
-#### `ReadEds(string filePath)`
-Reads and parses an EDS file from disk.
+Each format entry point (`Eds`, `Dcf`, `Cpj`, `Xdd`, `Xdc`) exposes the same read/write surface. Replace `Eds` with the appropriate entry point for other formats.
+
+### Read Methods
 
 ```csharp
-ElectronicDataSheet ReadEds(string filePath)
+TModel ReadFile(string filePath, CanOpenFileOptions? options = null)
+Task<TModel> ReadFileAsync(string filePath, CanOpenFileOptions? options = null, CancellationToken cancellationToken = default)
+TModel ReadString(string content, CanOpenFileOptions? options = null)
+TModel ReadStream(Stream stream, CanOpenFileOptions? options = null)
+Task<TModel> ReadStreamAsync(Stream stream, CanOpenFileOptions? options = null, CancellationToken cancellationToken = default)
 ```
 
-| Parameter | Description |
-|-----------|-------------|
-| `filePath` | Absolute or relative path to the `.eds` file |
+| Method | Description |
+|--------|-------------|
+| `ReadFile` | Reads and parses a file from disk |
+| `ReadFileAsync` | Asynchronous file read |
+| `ReadString` | Parses from a string (useful for unit tests or in-memory processing) |
+| `ReadStream` | Parses from a stream; **does not dispose** the stream |
+| `ReadStreamAsync` | Asynchronous stream read; **does not dispose** the stream |
 
-**Returns:** `ElectronicDataSheet`
 **Throws:** `EdsParseException` on parse errors, `IOException` on file access errors
 
----
-
-#### `ReadEdsFromString(string content)`
-Parses an EDS from a string (useful for unit testing or in-memory processing).
+**Input size limit:** All read methods apply a default limit of **10 MB** (`CanOpenFileOptions.Default`). Override with `CanOpenFileOptions`:
 
 ```csharp
-ElectronicDataSheet ReadEdsFromString(string content)
-```
-
-**Returns:** `ElectronicDataSheet`
-**Throws:** `EdsParseException` on parse errors
-
----
-
-#### `WriteEds(ElectronicDataSheet eds, string filePath)`
-Serializes an `ElectronicDataSheet` to an EDS file (UTF-8 without BOM).
-
-```csharp
-void WriteEds(ElectronicDataSheet eds, string filePath)
-```
-
-**Throws:** `EdsWriteException` on serialization errors, `IOException` on file access errors
-
----
-
-#### `WriteEdsToString(ElectronicDataSheet eds)`
-Serializes an `ElectronicDataSheet` to a string.
-
-```csharp
-string WriteEdsToString(ElectronicDataSheet eds)
-```
-
-**Returns:** The EDS file content as a string
-**Throws:** `EdsWriteException` on serialization errors
-
----
-
-### DCF Methods
-
-#### `ReadDcf(string filePath)`
-Reads and parses a DCF file from disk.
-
-```csharp
-DeviceConfigurationFile ReadDcf(string filePath)
-```
-
-**Returns:** `DeviceConfigurationFile`
-**Throws:** `EdsParseException` on parse errors
-
----
-
-#### `ReadDcfFromString(string content)`
-Parses a DCF from a string.
-
-```csharp
-DeviceConfigurationFile ReadDcfFromString(string content)
-```
-
-**Returns:** `DeviceConfigurationFile`
-**Throws:** `EdsParseException` on parse errors
-
----
-
-#### `WriteDcf(DeviceConfigurationFile dcf, string filePath)`
-Serializes a `DeviceConfigurationFile` to a file (UTF-8 without BOM).
-
-```csharp
-void WriteDcf(DeviceConfigurationFile dcf, string filePath)
-```
-
-**Throws:** `DcfWriteException` on serialization errors, `IOException` on file access errors
-
----
-
-#### `WriteDcfToString(DeviceConfigurationFile dcf)`
-Serializes a `DeviceConfigurationFile` to a string.
-
-```csharp
-string WriteDcfToString(DeviceConfigurationFile dcf)
-```
-
-**Returns:** The DCF file content as a string
-**Throws:** `DcfWriteException` on serialization errors
-
----
-
-### CPJ Methods
-
-#### `ReadCpj(string filePath)`
-Reads and parses a CPJ nodelist project file from disk.
-
-```csharp
-NodelistProject ReadCpj(string filePath)
-```
-
-**Returns:** `NodelistProject`
-**Throws:** `EdsParseException` on parse errors
-
----
-
-#### `ReadCpjFromString(string content)`
-Parses a CPJ from a string.
-
-```csharp
-NodelistProject ReadCpjFromString(string content)
-```
-
-**Returns:** `NodelistProject`
-**Throws:** `EdsParseException` on parse errors
-
----
-
-#### `WriteCpj(NodelistProject cpj, string filePath)`
-Serializes a `NodelistProject` to a file (UTF-8 without BOM).
-
-```csharp
-void WriteCpj(NodelistProject cpj, string filePath)
-```
-
-**Throws:** `IOException` on file access errors
-
----
-
-#### `WriteCpjToString(NodelistProject cpj)`
-Serializes a `NodelistProject` to a string.
-
-```csharp
-string WriteCpjToString(NodelistProject cpj)
-```
-
-**Returns:** The CPJ file content as a string
-
----
-
-### XDD Methods
-
-#### `ReadXdd(string filePath)`
-Reads and parses a CiA 311 XDD (XML Device Description) file.
-
-```csharp
-ElectronicDataSheet ReadXdd(string filePath)
-```
-
-**Returns:** `ElectronicDataSheet` (same model as EDS; `ApplicationProcess` property populated when present)
-**Throws:** `EdsParseException` on parse errors, `IOException` on file access errors
-
----
-
-#### `ReadXddFromString(string content)`
-Parses an XDD from a string.
-
-```csharp
-ElectronicDataSheet ReadXddFromString(string content)
-```
-
-**Returns:** `ElectronicDataSheet`
-**Throws:** `EdsParseException` on parse errors
-
----
-
-#### `WriteXdd(ElectronicDataSheet xdd, string filePath)`
-Serializes an `ElectronicDataSheet` to a CiA 311 XDD file.
-
-```csharp
-void WriteXdd(ElectronicDataSheet xdd, string filePath)
+var xdd = CanOpenFile.Xdd.ReadFile(
+    "large-device.xdd",
+    new CanOpenFileOptions { MaxInputSize = 50L * 1024 * 1024 });
 ```
 
 ---
 
-#### `WriteXddToString(ElectronicDataSheet xdd)`
-Serializes an `ElectronicDataSheet` to an XDD string.
+### Write Methods
 
 ```csharp
-string WriteXddToString(ElectronicDataSheet xdd)
+void WriteFile(TModel model, string filePath)
+void WriteFile(TModel model, string filePath, CanOpenWriteOptions? options)
+void WriteStream(TModel model, Stream stream)
+void WriteStream(TModel model, Stream stream, CanOpenWriteOptions? options)
+Task WriteFileAsync(TModel model, string filePath, CancellationToken cancellationToken = default)
+Task WriteFileAsync(TModel model, string filePath, CanOpenWriteOptions? options, CancellationToken cancellationToken = default)
+Task WriteStreamAsync(TModel model, Stream stream, CancellationToken cancellationToken = default)
+Task WriteStreamAsync(TModel model, Stream stream, CanOpenWriteOptions? options, CancellationToken cancellationToken = default)
+string WriteToString(TModel model)
 ```
 
-**Returns:** The XDD file content as a string
+| Method | Description |
+|--------|-------------|
+| `WriteFile` / `WriteStream` | Serializes to file or stream (UTF-8 without BOM) |
+| `WriteFileAsync` / `WriteStreamAsync` | Asynchronous write |
+| `WriteToString` | Serializes to a .NET string |
+
+**Throws:** Format-specific write exceptions (`EdsWriteException`, `DcfWriteException`, etc.), `ModelValidationException` when `CanOpenWriteOptions.Validated` is used and the model is invalid, `IOException` on file access errors
+
+**Pre-write validation:**
+
+```csharp
+CanOpenFile.Dcf.WriteFile(dcf, "updated.dcf", CanOpenWriteOptions.Validated);
+```
+
+Stream write overloads do **not** dispose output streams — the caller owns stream lifetime.
 
 ---
 
-### XDC Methods
+## EDS-to-DCF Conversion
 
-#### `ReadXdc(string filePath)`
-Reads and parses a CiA 311 XDC (XML Device Configuration) file.
-
-```csharp
-DeviceConfigurationFile ReadXdc(string filePath)
-```
-
-**Returns:** `DeviceConfigurationFile` (same model as DCF)
-**Throws:** `EdsParseException` on parse errors, `IOException` on file access errors
-
----
-
-#### `ReadXdcFromString(string content)`
-Parses an XDC from a string.
+Conversion lives on the EDS entry point:
 
 ```csharp
-DeviceConfigurationFile ReadXdcFromString(string content)
-```
-
-**Returns:** `DeviceConfigurationFile`
-**Throws:** `EdsParseException` on parse errors
-
----
-
-#### `WriteXdc(DeviceConfigurationFile xdc, string filePath)`
-Serializes a `DeviceConfigurationFile` to a CiA 311 XDC file.
-
-```csharp
-void WriteXdc(DeviceConfigurationFile xdc, string filePath)
-```
-
----
-
-#### `WriteXdcToString(DeviceConfigurationFile xdc)`
-Serializes a `DeviceConfigurationFile` to an XDC string.
-
-```csharp
-string WriteXdcToString(DeviceConfigurationFile xdc)
-```
-
-**Returns:** The XDC file content as a string
-
----
-
-### Conversion
-
-#### `EdsToDcf(ElectronicDataSheet eds, byte nodeId, ushort baudrate, string? nodeName)`
-Converts an EDS template to a configured DCF instance.
-
-```csharp
-DeviceConfigurationFile EdsToDcf(
+DeviceConfigurationFile ConvertToDcf(
     ElectronicDataSheet eds,
     byte nodeId,
+    ushort baudrate = 250,
+    string? nodeName = null)
+
+DeviceConfigurationFile ConvertToDcf(
+    ElectronicDataSheet eds,
+    byte nodeId,
+    DateTime timestamp,
     ushort baudrate = 250,
     string? nodeName = null)
 ```
@@ -273,11 +111,91 @@ DeviceConfigurationFile EdsToDcf(
 |-----------|------|---------|-------------|
 | `eds` | `ElectronicDataSheet` | — | Source EDS (not modified) |
 | `nodeId` | `byte` | — | Node address, **must be 1–127** |
+| `timestamp` | `DateTime` | `DateTime.UtcNow` | Used for generated DCF file metadata |
 | `baudrate` | `ushort` | `250` | Baud rate in kbit/s |
 | `nodeName` | `string?` | `null` | Human-readable node name |
 
 **Returns:** A fully independent `DeviceConfigurationFile` (deep copy of EDS)
-**Throws:** `ArgumentException` if `nodeId` is outside 1–127, `EdsParseException` on `$NODEID` formula errors
+
+**Notes:**
+- `FileRevision` in the generated DCF is incremented from the source EDS, clamped at **255**
+- Pass an explicit `timestamp` (typically `DateTime.UtcNow`) for deterministic output in tests
+- **Throws:** `ArgumentException` if `nodeId` is outside 1–127, `EdsParseException` on `$NODEID` formula errors
+
+---
+
+## Model Validation
+
+```csharp
+IReadOnlyList<ValidationIssue> Validate(ElectronicDataSheet eds)
+IReadOnlyList<ValidationIssue> Validate(DeviceConfigurationFile dcf)
+IReadOnlyList<ValidationIssue> Validate(NodelistProject cpj)
+
+void EnsureValid(ElectronicDataSheet eds)
+void EnsureValid(DeviceConfigurationFile dcf)
+void EnsureValid(NodelistProject cpj)
+```
+
+`Validate` returns path-based `ValidationIssue` entries (empty list when valid). `EnsureValid` throws `ModelValidationException` when issues are found.
+
+Current checks include:
+- Commissioning constraints (Node-ID range `1..127` for commissioned nodes; `NodeId == 0` accepted only when commissioning is omitted)
+- Device info constraints (name/order-code length, granularity limit)
+- Object dictionary consistency (list membership, duplicates, missing entries)
+- Object-level constraints (object type validity, parameter-name length, SubNumber mismatch)
+
+```csharp
+using EdsDcfNet.Validation;
+
+var issues = CanOpenFile.Validate(dcf);
+foreach (var issue in issues)
+    Console.WriteLine(issue);
+```
+
+---
+
+## Options Types
+
+### `CanOpenFileOptions`
+
+Shared read options for all format entry points.
+
+| Property | Default | Description |
+|----------|---------|-------------|
+| `MaxInputSize` | 10 MiB | Maximum input size (file bytes or decoded character count) |
+
+```csharp
+public static CanOpenFileOptions Default { get; }
+```
+
+### `CanOpenWriteOptions`
+
+Optional write behavior for format entry point write methods.
+
+| Property | Default | Description |
+|----------|---------|-------------|
+| `ValidateBeforeWrite` | `false` | When `true`, validates the model and throws `ModelValidationException` on failure |
+
+```csharp
+public static CanOpenWriteOptions Default { get; }      // validation disabled
+public static CanOpenWriteOptions Validated { get; }    // validation enabled
+```
+
+---
+
+## Legacy Facade Methods
+
+The following static methods on `CanOpenFile` remain for backward compatibility and delegate to the format entry points above. Overloads that only supply default parameters are marked `[Obsolete]` (advisory) and will be removed in a future major release.
+
+| Legacy method | Canonical replacement |
+|---------------|----------------------|
+| `ReadEds(...)`, `ReadDcf(...)`, … | `Eds.ReadFile(...)`, `Dcf.ReadFile(...)`, … |
+| `ReadEdsFromString(...)`, … | `Eds.ReadString(...)`, `Dcf.ReadString(...)`, … |
+| `WriteEds(...)`, … | `Eds.WriteFile(...)`, `Dcf.WriteFile(...)`, … |
+| `WriteEdsToString(...)`, … | `Eds.WriteToString(...)`, `Dcf.WriteToString(...)`, … |
+| `EdsToDcf(...)` | `Eds.ConvertToDcf(...)` |
+
+See [[Migration Guide|Migration-Guide]] for a complete mapping.
 
 ---
 
@@ -443,13 +361,18 @@ using EdsDcfNet.Extensions;
 |-----------|-----------|-------------|
 | `EdsParseException` | `EdsDcfNet.Exceptions` | Parse error with optional `LineNumber` and `SectionName` |
 | `EdsWriteException` | `EdsDcfNet.Exceptions` | EDS write error with optional `SectionName` |
-| `DcfWriteException` | `EdsDcfNet.Exceptions` | Write error with optional `SectionName` |
+| `DcfWriteException` | `EdsDcfNet.Exceptions` | DCF write error with optional `SectionName` |
+| `CpjWriteException` | `EdsDcfNet.Exceptions` | CPJ write error with optional `SectionName` |
+| `XddWriteException` | `EdsDcfNet.Exceptions` | XDD write error with optional `SectionName` |
+| `XdcWriteException` | `EdsDcfNet.Exceptions` | XDC write error with optional `SectionName` |
+| `ModelValidationException` | `EdsDcfNet.Exceptions` | Model failed validation; exposes `Issues` collection |
 
 ---
 
 ## See Also
 
 - [[Getting Started|Getting-Started]]
+- [[Migration Guide|Migration-Guide]]
 - [[Reading EDS Files|Reading-EDS-Files]]
 - [[Reading and Writing DCF Files|Reading-and-Writing-DCF-Files]]
 - [[Reading and Writing XDD/XDC Files|Reading-and-Writing-XDD-XDC-Files]]

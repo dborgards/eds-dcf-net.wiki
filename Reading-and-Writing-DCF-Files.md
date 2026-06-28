@@ -10,18 +10,18 @@ A **Device Configuration File (DCF)** is a configured instance of an EDS file. I
 using EdsDcfNet;
 
 // Read from file
-var dcf = CanOpenFile.ReadDcf("configured_device.dcf");
+var dcf = CanOpenFile.Dcf.ReadFile("configured_device.dcf");
 
 // Read from string
 string content = File.ReadAllText("device.dcf");
-var dcf = CanOpenFile.ReadDcfFromString(content);
+var dcf = CanOpenFile.Dcf.ReadString(content);
 ```
 
 ---
 
 ## The `DeviceConfigurationFile` Model
 
-`ReadDcf` returns a `DeviceConfigurationFile`, which extends the EDS model with commissioning data:
+`Dcf.ReadFile` returns a `DeviceConfigurationFile`, which extends the EDS model with commissioning data:
 
 ```
 DeviceConfigurationFile
@@ -42,7 +42,7 @@ DeviceConfigurationFile
 ## Accessing Commissioning Data
 
 ```csharp
-var dcf = CanOpenFile.ReadDcf("device_node3.dcf");
+var dcf = CanOpenFile.Dcf.ReadFile("device_node3.dcf");
 var comm = dcf.DeviceCommissioning;
 
 Console.WriteLine($"Node ID:      {comm.NodeId}");          // 3
@@ -61,7 +61,7 @@ Console.WriteLine($"Manager:      {comm.CANopenManager}");
 DCF objects carry a `ParameterValue` in addition to the `DefaultValue` from EDS:
 
 ```csharp
-var dcf = CanOpenFile.ReadDcf("device.dcf");
+var dcf = CanOpenFile.Dcf.ReadFile("device.dcf");
 
 // Direct object access
 if (dcf.ObjectDictionary.Objects.TryGetValue(0x1017, out var heartbeat))
@@ -90,7 +90,7 @@ Use the extension methods for a clean, type-safe API:
 ```csharp
 using EdsDcfNet.Extensions;
 
-var dcf = CanOpenFile.ReadDcf("device.dcf");
+var dcf = CanOpenFile.Dcf.ReadFile("device.dcf");
 
 // Set a VAR object value — returns true if object exists
 bool ok = dcf.ObjectDictionary.SetParameterValue(0x1017, "1000");
@@ -109,10 +109,10 @@ string? subValue = dcf.ObjectDictionary.GetParameterValue(0x1800, subIndex: 0x02
 
 ```csharp
 // Write to file (UTF-8 without BOM)
-CanOpenFile.WriteDcf(dcf, "output.dcf");
+CanOpenFile.Dcf.WriteFile(dcf, "output.dcf");
 
 // Write to string (for inspection, HTTP responses, etc.)
-string dcfContent = CanOpenFile.WriteDcfToString(dcf);
+string dcfContent = CanOpenFile.Dcf.WriteToString(dcf);
 Console.WriteLine(dcfContent);
 ```
 
@@ -127,7 +127,7 @@ using EdsDcfNet;
 using EdsDcfNet.Extensions;
 
 // Read
-var dcf = CanOpenFile.ReadDcf("original.dcf");
+var dcf = CanOpenFile.Dcf.ReadFile("original.dcf");
 
 // Modify
 dcf.ObjectDictionary.SetParameterValue(0x1017, "500");          // Heartbeat: 500 ms
@@ -135,7 +135,7 @@ dcf.ObjectDictionary.SetParameterValue(0x1018, 0x01, "0x1234"); // Vendor ID
 dcf.DeviceCommissioning.NodeName = "UpdatedName";
 
 // Write back
-CanOpenFile.WriteDcf(dcf, "modified.dcf");
+CanOpenFile.Dcf.WriteFile(dcf, "modified.dcf");
 ```
 
 **Round-trip fidelity:** Unknown and vendor-specific sections are stored in `AdditionalSections` and written back unchanged — no data is lost.
@@ -149,11 +149,11 @@ When writing a modified DCF, update the file metadata:
 ```csharp
 using System.Globalization;
 
-dcf.FileInfo.ModificationDate = DateTime.Now.ToString("MM-dd-yyyy", CultureInfo.InvariantCulture);
-dcf.FileInfo.ModificationTime = DateTime.Now.ToString("hh:mmtt", CultureInfo.InvariantCulture);
+dcf.FileInfo.ModificationDate = DateTime.UtcNow.ToString("MM-dd-yyyy", CultureInfo.InvariantCulture);
+dcf.FileInfo.ModificationTime = DateTime.UtcNow.ToString("hh:mmtt", CultureInfo.InvariantCulture);
 dcf.FileInfo.ModifiedBy = "MyTool v1.0";
 
-CanOpenFile.WriteDcf(dcf, "device_updated.dcf");
+CanOpenFile.Dcf.WriteFile(dcf, "device_updated.dcf");
 ```
 
 ---
@@ -177,7 +177,7 @@ using EdsDcfNet.Exceptions;
 
 try
 {
-    var dcf = CanOpenFile.ReadDcf("device.dcf");
+    var dcf = CanOpenFile.Dcf.ReadFile("device.dcf");
 }
 catch (EdsParseException ex)
 {
@@ -186,7 +186,7 @@ catch (EdsParseException ex)
 
 try
 {
-    CanOpenFile.WriteDcf(dcf, "output.dcf");
+    CanOpenFile.Dcf.WriteFile(dcf, "output.dcf");
 }
 catch (DcfWriteException ex)
 {

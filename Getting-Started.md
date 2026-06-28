@@ -35,6 +35,8 @@ Install-Package EdsDcfNet
 
 EdsDcfNet has **zero external dependencies** — installing the package is all you need.
 
+New code should use the **format entry points** on `CanOpenFile` (`Eds`, `Dcf`, `Cpj`, `Xdd`, `Xdc`) instead of the legacy `Read*` / `Write*` facade methods. See [[Migration Guide|Migration-Guide]] if you are upgrading existing code.
+
 ---
 
 ## Quick Start
@@ -44,7 +46,7 @@ EdsDcfNet has **zero external dependencies** — installing the package is all y
 ```csharp
 using EdsDcfNet;
 
-var eds = CanOpenFile.ReadEds("device.eds");
+var eds = CanOpenFile.Eds.ReadFile("device.eds");
 
 Console.WriteLine($"Product:  {eds.DeviceInfo.ProductName}");
 Console.WriteLine($"Vendor:   {eds.DeviceInfo.VendorName}");
@@ -57,10 +59,10 @@ Console.WriteLine($"Objects:  {eds.ObjectDictionary.Objects.Count}");
 ```csharp
 using EdsDcfNet;
 
-var eds = CanOpenFile.ReadEds("device.eds");
+var eds = CanOpenFile.Eds.ReadFile("device.eds");
 eds.FileInfo.FileRevision++;
 
-CanOpenFile.WriteEds(eds, "device_updated.eds");
+CanOpenFile.Eds.WriteFile(eds, "device_updated.eds");
 ```
 
 ### Reading a DCF File
@@ -68,7 +70,7 @@ CanOpenFile.WriteEds(eds, "device_updated.eds");
 ```csharp
 using EdsDcfNet;
 
-var dcf = CanOpenFile.ReadDcf("configured_device.dcf");
+var dcf = CanOpenFile.Dcf.ReadFile("configured_device.dcf");
 
 Console.WriteLine($"Node ID:   {dcf.DeviceCommissioning.NodeId}");
 Console.WriteLine($"Baudrate:  {dcf.DeviceCommissioning.Baudrate} kbit/s");
@@ -80,10 +82,10 @@ Console.WriteLine($"Node Name: {dcf.DeviceCommissioning.NodeName}");
 ```csharp
 using EdsDcfNet;
 
-var eds = CanOpenFile.ReadEds("device.eds");
-var dcf = CanOpenFile.EdsToDcf(eds, nodeId: 2, baudrate: 500, nodeName: "MyDevice");
+var eds = CanOpenFile.Eds.ReadFile("device.eds");
+var dcf = CanOpenFile.Eds.ConvertToDcf(eds, nodeId: 2, baudrate: 500, nodeName: "MyDevice");
 
-CanOpenFile.WriteDcf(dcf, "device_node2.dcf");
+CanOpenFile.Dcf.WriteFile(dcf, "device_node2.dcf");
 ```
 
 ### Reading an XDD File (CiA 311 XML)
@@ -91,8 +93,8 @@ CanOpenFile.WriteDcf(dcf, "device_node2.dcf");
 ```csharp
 using EdsDcfNet;
 
-// Read XDD file — returns the same ElectronicDataSheet model as ReadEds
-var xdd = CanOpenFile.ReadXdd("device.xdd");
+// Read XDD file — returns the same ElectronicDataSheet model as Eds.ReadFile
+var xdd = CanOpenFile.Xdd.ReadFile("device.xdd");
 
 Console.WriteLine($"Device: {xdd.DeviceInfo.ProductName}");
 Console.WriteLine($"Vendor: {xdd.DeviceInfo.VendorName}");
@@ -113,8 +115,8 @@ if (xdd.ApplicationProcess is { } ap)
 ```csharp
 using EdsDcfNet;
 
-// Read XDC file — returns the same DeviceConfigurationFile model as ReadDcf
-var xdc = CanOpenFile.ReadXdc("configured_device.xdc");
+// Read XDC file — returns the same DeviceConfigurationFile model as Dcf.ReadFile
+var xdc = CanOpenFile.Xdc.ReadFile("configured_device.xdc");
 
 Console.WriteLine($"Node ID:  {xdc.DeviceCommissioning.NodeId}");
 Console.WriteLine($"Baudrate: {xdc.DeviceCommissioning.Baudrate} kbit/s");
@@ -127,7 +129,7 @@ using EdsDcfNet;
 using EdsDcfNet.Models;
 
 // Read an existing CPJ
-var cpj = CanOpenFile.ReadCpj("nodelist.cpj");
+var cpj = CanOpenFile.Cpj.ReadFile("nodelist.cpj");
 
 foreach (var network in cpj.Networks)
 {
@@ -149,19 +151,88 @@ project.Networks.Add(new NetworkTopology
         [3] = new NetworkNode { NodeId = 3, Present = true, Name = "IO Module", DcfFileName = "io.dcf"  }
     }
 });
-CanOpenFile.WriteCpj(project, "network.cpj");
+CanOpenFile.Cpj.WriteFile(project, "network.cpj");
 ```
 
 ### Writing XDD / XDC Files
 
 ```csharp
 // Write to XDD/XDC file
-CanOpenFile.WriteXdd(xdd, "device_output.xdd");
-CanOpenFile.WriteXdc(xdc, "configured_output.xdc");
+CanOpenFile.Xdd.WriteFile(xdd, "device_output.xdd");
+CanOpenFile.Xdc.WriteFile(xdc, "configured_output.xdc");
 
 // Write to string
-string xddContent = CanOpenFile.WriteXddToString(xdd);
-string xdcContent = CanOpenFile.WriteXdcToString(xdc);
+string xddContent = CanOpenFile.Xdd.WriteToString(xdd);
+string xdcContent = CanOpenFile.Xdc.WriteToString(xdc);
+```
+
+---
+
+## Stream-based I/O
+
+All format entry points support reading and writing from streams. Stream overloads do **not** dispose the stream — the caller owns stream lifetime.
+
+```csharp
+using EdsDcfNet;
+using System.IO;
+
+using var stream = File.OpenRead("device.eds");
+var eds = CanOpenFile.Eds.ReadStream(stream);
+
+using var outStream = new MemoryStream();
+CanOpenFile.Eds.WriteStream(eds, outStream);
+```
+
+---
+
+## Async File I/O
+
+```csharp
+using EdsDcfNet;
+using System.Threading;
+
+using var cts = new CancellationTokenSource();
+
+var eds = await CanOpenFile.Eds.ReadFileAsync("device.eds", cancellationToken: cts.Token);
+eds.FileInfo.FileRevision++;
+await CanOpenFile.Eds.WriteFileAsync(eds, "device_updated.eds", cancellationToken: cts.Token);
+```
+
+---
+
+## Model Validation
+
+Validate models before writing to catch invalid commissioning values and inconsistent object dictionary definitions:
+
+```csharp
+using EdsDcfNet;
+using EdsDcfNet.Validation;
+
+var dcf = CanOpenFile.Dcf.ReadFile("configured_device.dcf");
+
+IReadOnlyList<ValidationIssue> issues = CanOpenFile.Validate(dcf);
+if (issues.Count > 0)
+{
+    foreach (var issue in issues)
+        Console.WriteLine(issue);
+}
+
+// Or validate automatically on write:
+CanOpenFile.Dcf.WriteFile(dcf, "updated.dcf", CanOpenWriteOptions.Validated);
+```
+
+`CanOpenWriteOptions.Validated` works on all format entry point write methods (`Eds`, `Dcf`, `Cpj`, `Xdd`, `Xdc`).
+
+---
+
+## Input Size Limits
+
+All read methods apply a default input size limit of **10 MB**. Override per operation with `CanOpenFileOptions`:
+
+```csharp
+var xdd = CanOpenFile.Xdd.ReadFile(
+    "large-device.xdd",
+    new CanOpenFileOptions { MaxInputSize = 50L * 1024 * 1024 });
 ```
 
 ---
@@ -173,22 +244,23 @@ All read/write operations are available in string form — useful for testing, i
 ```csharp
 // Parse from string
 string edsContent = File.ReadAllText("device.eds");
-var eds = CanOpenFile.ReadEdsFromString(edsContent);
+var eds = CanOpenFile.Eds.ReadString(edsContent);
 
 // Write to string
-string dcfContent = CanOpenFile.WriteDcfToString(dcf);
+string dcfContent = CanOpenFile.Dcf.WriteToString(dcf);
 
 // Parse CPJ from string
-var cpj = CanOpenFile.ReadCpjFromString(cpjContent);
+var cpj = CanOpenFile.Cpj.ReadString(cpjContent);
 
 // Write CPJ to string
-string cpjContent = CanOpenFile.WriteCpjToString(project);
+string cpjContent = CanOpenFile.Cpj.WriteToString(project);
 ```
 
 ---
 
 ## Next Steps
 
+- [[Migration Guide|Migration-Guide]] — upgrade from legacy facade methods
 - [[Reading EDS Files|Reading-EDS-Files]] — detailed EDS parsing
 - [[Reading and Writing DCF Files|Reading-and-Writing-DCF-Files]] — full DCF workflow
 - [[Reading and Writing XDD/XDC Files|Reading-and-Writing-XDD-XDC-Files]] — CiA 311 XML formats and ApplicationProcess

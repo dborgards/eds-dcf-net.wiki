@@ -90,7 +90,7 @@ Add a `BREAKING CHANGE` footer to the commit body:
 ```
 feat: redesign public API
 
-BREAKING CHANGE: CanOpenFile.ReadEds now returns a Result type instead of throwing
+BREAKING CHANGE: CanOpenFile.Eds.ReadFile now returns a Result type instead of throwing
 ```
 
 ### Examples
@@ -146,7 +146,7 @@ When adding support for new EDS/DCF sections:
 ### Test Coverage
 
 - Every new parser feature needs a positive and a negative test case
-- Use `ReadEdsFromString` / `ReadDcfFromString` for in-memory test fixtures
+- Use `Eds.ReadString` / `Dcf.ReadString` for in-memory test fixtures
 - Aim for round-trip tests: read → modify → write → read back → assert
 
 ---

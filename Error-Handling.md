@@ -15,7 +15,7 @@ using EdsDcfNet.Exceptions;
 
 try
 {
-    var eds = CanOpenFile.ReadEds("device.eds");
+    var eds = CanOpenFile.Eds.ReadFile("device.eds");
 }
 catch (EdsParseException ex)
 {
@@ -39,6 +39,59 @@ catch (EdsParseException ex)
 
 ---
 
+### `ModelValidationException`
+
+Thrown when a model fails validation before a write operation (when using `CanOpenWriteOptions.Validated` or `CanOpenFile.EnsureValid`).
+
+```csharp
+using EdsDcfNet.Exceptions;
+
+try
+{
+    CanOpenFile.Dcf.WriteFile(dcf, "output.dcf", CanOpenWriteOptions.Validated);
+}
+catch (ModelValidationException ex)
+{
+    Console.WriteLine(ex.Message);
+    foreach (var issue in ex.Issues)
+        Console.WriteLine($"  {issue}");
+}
+```
+
+| Property | Type | Description |
+|----------|------|-------------|
+| `Message` | `string` | Summary of the first validation issue |
+| `Issues` | `IReadOnlyList<ValidationIssue>` | All validation issues that blocked the write |
+
+You can also validate without writing:
+
+```csharp
+using EdsDcfNet.Validation;
+
+var issues = CanOpenFile.Validate(dcf);
+CanOpenFile.EnsureValid(dcf); // throws ModelValidationException when issues exist
+```
+
+See [[API Reference|API-Reference#model-validation]] for the full rule set.
+
+---
+
+### Format-Specific Write Exceptions
+
+Each format has a dedicated write exception with an optional `SectionName`:
+
+| Exception | Thrown by |
+|-----------|-----------|
+| `EdsWriteException` | `CanOpenFile.Eds` write methods |
+| `DcfWriteException` | `CanOpenFile.Dcf` write methods |
+| `CpjWriteException` | `CanOpenFile.Cpj` write methods |
+| `XddWriteException` | `CanOpenFile.Xdd` write methods |
+| `XdcWriteException` | `CanOpenFile.Xdc` write methods |
+
+When a failure can be attributed to a concrete generated section or element, the exception contains a `SectionName` value (for example `DeviceInfo`, `Topology`, or `deviceCommissioning`).
+
+---
+
 ### `DcfWriteException`
 
 Thrown when an error occurs during DCF serialization.
@@ -46,7 +99,7 @@ Thrown when an error occurs during DCF serialization.
 ```csharp
 try
 {
-    CanOpenFile.WriteDcf(dcf, "output.dcf");
+    CanOpenFile.Dcf.WriteFile(dcf, "output.dcf");
 }
 catch (DcfWriteException ex)
 {
@@ -69,7 +122,7 @@ Thrown when an error occurs during EDS serialization.
 ```csharp
 try
 {
-    CanOpenFile.WriteEds(eds, "output.eds");
+    CanOpenFile.Eds.WriteFile(eds, "output.eds");
 }
 catch (EdsWriteException ex)
 {
@@ -93,7 +146,7 @@ Thrown for invalid input parameters validated at the API boundary:
 // NodeId must be 1–127
 try
 {
-    var dcf = CanOpenFile.EdsToDcf(eds, nodeId: 0, baudrate: 250);
+    var dcf = CanOpenFile.Eds.ConvertToDcf(eds, nodeId: 0, baudrate: 250);
 }
 catch (ArgumentException ex)
 {
@@ -138,7 +191,7 @@ This is a deliberate trade-off to maximize interoperability with non-compliant m
 Unknown or vendor-specific sections are **never** rejected. They are stored in `AdditionalSections` and written back unchanged:
 
 ```csharp
-var eds = CanOpenFile.ReadEds("vendor_device.eds");
+var eds = CanOpenFile.Eds.ReadFile("vendor_device.eds");
 // Vendor-specific [VendorTool] section is in eds.AdditionalSections
 // No warning, no exception
 ```
@@ -159,7 +212,7 @@ public static DeviceConfigurationFile? SafeLoadDcf(string path)
 {
     try
     {
-        return CanOpenFile.ReadDcf(path);
+        return CanOpenFile.Dcf.ReadFile(path);
     }
     catch (EdsParseException ex)
     {
@@ -187,7 +240,7 @@ public static bool SafeWriteDcf(DeviceConfigurationFile dcf, string path)
 {
     try
     {
-        CanOpenFile.WriteDcf(dcf, path);
+        CanOpenFile.Dcf.WriteFile(dcf, path);
         return true;
     }
     catch (DcfWriteException ex)
@@ -206,7 +259,7 @@ public static bool SafeWriteEds(ElectronicDataSheet eds, string path)
 {
     try
     {
-        CanOpenFile.WriteEds(eds, path);
+        CanOpenFile.Eds.WriteFile(eds, path);
         return true;
     }
     catch (EdsWriteException ex)
@@ -249,7 +302,7 @@ catch (EdsParseException ex)
 
 ## Testing without Files
 
-Use the `*FromString` methods to test error handling without files on disk:
+Use `ReadString` methods to test error handling without files on disk:
 
 ```csharp
 // Test that a malformed EDS throws correctly
@@ -257,7 +310,7 @@ string brokenEds = "[FileInfo]\nFileName=test.eds\n"; // missing [DeviceInfo]
 
 try
 {
-    var eds = CanOpenFile.ReadEdsFromString(brokenEds);
+    var eds = CanOpenFile.Eds.ReadString(brokenEds);
     // Should not reach here
 }
 catch (EdsParseException ex)
@@ -272,4 +325,5 @@ catch (EdsParseException ex)
 
 - [[Reading EDS Files|Reading-EDS-Files]]
 - [[Reading and Writing DCF Files|Reading-and-Writing-DCF-Files]]
+- [[Migration Guide|Migration-Guide]]
 - [[API Reference|API-Reference]]

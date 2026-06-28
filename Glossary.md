@@ -56,6 +56,12 @@ A compact representation of sub-objects where not every sub-object needs to be d
 **CPJ (Nodelist Project)**
 A CiA 306-3 file format (INI-based, same syntax as EDS/DCF) describing the complete network topology of a CANopen system: all nodes, their node IDs, and their associated DCF files.
 
+**`CanOpenFileOptions`**
+Shared read options for format entry points. Currently exposes `MaxInputSize` (default 10 MiB) to limit parser input and reduce denial-of-service risk from unexpectedly large payloads.
+
+**`CanOpenWriteOptions`**
+Optional write behavior for format entry point write methods. Set `ValidateBeforeWrite = true` (via `CanOpenWriteOptions.Validated`) to run model validation and throw `ModelValidationException` before serializing.
+
 ---
 
 ## D
@@ -82,8 +88,8 @@ A mechanism per CiA 302-4 for programmable devices that can dynamically extend t
 **EDS (Electronic Data Sheet)**
 A device description file in INI format that defines the communication capabilities and configurable parameters of a CANopen device. Serves as a template — it describes what the device can do, not how it is currently configured.
 
-**`EdsToDcf`**
-The conversion operation that creates a `DeviceConfigurationFile` from an `ElectronicDataSheet`, assigning a node ID, baud rate, and evaluating `$NODEID` formulas.
+**`ConvertToDcf`**
+The conversion operation on `CanOpenFile.Eds` that creates a `DeviceConfigurationFile` from an `ElectronicDataSheet`, assigning a node ID, baud rate, and evaluating `$NODEID` formulas. Replaces the legacy `EdsToDcf` facade method.
 
 ---
 
@@ -109,6 +115,9 @@ Object Dictionary entries in the index range 0x2000–0x5FFF, defined by the dev
 **Modular Device**
 A CANopen device consisting of a bus coupler (providing the CANopen interface) and pluggable I/O modules. The EDS describes available module types; the DCF lists actually connected modules.
 
+**`ModelValidationException`**
+Exception thrown when a model fails validation before a write operation. Exposes an `Issues` collection of `ValidationIssue` entries with path-based diagnostics. Thrown by `CanOpenWriteOptions.Validated` and `CanOpenFile.EnsureValid`.
+
 ---
 
 ## N
@@ -117,7 +126,7 @@ A CANopen device consisting of a bus coupler (providing the CANopen interface) a
 A description of one CANopen network within a CPJ file, including network name, all participating nodes (1–127), and optional base path for EDS/DCF files.
 
 **$NODEID Formula**
-An expression in EDS/DCF files (e.g., `$NODEID+0x180`) evaluated relative to the device's actual node ID. Used to compute node-relative COB-IDs for PDOs and SDOs. EdsDcfNet evaluates these formulas during `EdsToDcf` conversion.
+An expression in EDS/DCF files (e.g., `$NODEID+0x180`) evaluated relative to the device's actual node ID. Used to compute node-relative COB-IDs for PDOs and SDOs. EdsDcfNet evaluates these formulas during `Eds.ConvertToDcf` conversion.
 
 **Node ID**
 A unique address (1–127) of a CANopen device on the network. Node ID 0 is reserved; node IDs 128–255 are not valid in standard CANopen.

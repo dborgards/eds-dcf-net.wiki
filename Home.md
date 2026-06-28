@@ -1,6 +1,8 @@
 # EdsDcfNet Wiki
 
-**EdsDcfNet** is a comprehensive, zero-dependency C# .NET library for reading and writing CANopen device description files according to **CiA DS 306 v1.4**.
+**EdsDcfNet** is a comprehensive, zero-dependency C# .NET library for reading and writing CANopen device description files according to **CiA DS 306 v1.4** and **CiA 311**.
+
+> Wiki documentation aligned with **v1.9.0** (June 2026).
 
 [![NuGet Version](https://img.shields.io/nuget/v/EdsDcfNet)](https://www.nuget.org/packages/EdsDcfNet)
 [![Build Status](https://github.com/dborgards/eds-dcf-net/actions/workflows/build.yml/badge.svg)](https://github.com/dborgards/eds-dcf-net/actions/workflows/build.yml)
@@ -22,6 +24,16 @@ CANopen is a communication protocol for industrial automation systems. Every CAN
 
 EdsDcfNet lets you read, write, create, and convert all five file formats from C# with a simple, intuitive API.
 
+### What's New in v1.9.0
+
+- **Format entry points** — `CanOpenFile.Eds`, `.Dcf`, `.Cpj`, `.Xdd`, `.Xdc` are the canonical API
+- **Write validation** — `CanOpenWriteOptions.Validated` validates models before serializing
+- **`CanOpenFileOptions`** — configurable input size limits on all read operations
+- **Extended validation** — `CanOpenFile.Validate` / `EnsureValid` for EDS, DCF, and CPJ models
+- **Legacy facade deprecation** — `Read*` / `Write*` / `EdsToDcf` overloads marked `[Obsolete]` (advisory)
+
+See [[Migration Guide|Migration-Guide]] for upgrade instructions.
+
 ---
 
 ## Key Features
@@ -34,6 +46,8 @@ EdsDcfNet lets you read, write, create, and convert all five file formats from C
 | Read & Write XDD | CiA 311 XML Device Description (with `ApplicationProcess` support) |
 | Read & Write XDC | CiA 311 XML Device Configuration |
 | EDS → DCF/XDC Conversion | One-call conversion with node ID and baud rate |
+| Model Validation | Validate commissioning values and OD consistency before writing |
+| Stream & Async I/O | Read/write from streams with sync and async overloads |
 | Type-Safe Models | Fully typed models for all CANopen objects |
 | Typed ApplicationProcess | Full programmatic access to CiA 311 §6.4.5 parameters |
 | Modular Devices | Bus couplers with pluggable I/O modules |
@@ -48,6 +62,7 @@ EdsDcfNet lets you read, write, create, and convert all five file formats from C
 ### Getting Started
 - [[Installation and Setup|Getting-Started]]
 - [[Quick Start Examples|Getting-Started#quick-start]]
+- [[Migration Guide|Migration-Guide]] — upgrade from legacy `Read*` / `Write*` facade methods
 
 ### Working with Files
 - [[Reading EDS Files|Reading-EDS-Files]]
@@ -78,14 +93,14 @@ EdsDcfNet lets you read, write, create, and convert all five file formats from C
 using EdsDcfNet;
 
 // 1. Read an EDS file
-var eds = CanOpenFile.ReadEds("device.eds");
+var eds = CanOpenFile.Eds.ReadFile("device.eds");
 Console.WriteLine($"Device: {eds.DeviceInfo.ProductName}");
 
 // 2. Convert to DCF for node 3 at 500 kbit/s
-var dcf = CanOpenFile.EdsToDcf(eds, nodeId: 3, baudrate: 500, nodeName: "SensorModule");
+var dcf = CanOpenFile.Eds.ConvertToDcf(eds, nodeId: 3, baudrate: 500, nodeName: "SensorModule");
 
-// 3. Save the DCF
-CanOpenFile.WriteDcf(dcf, "sensor_node3.dcf");
+// 3. Save the DCF (with optional pre-write validation)
+CanOpenFile.Dcf.WriteFile(dcf, "sensor_node3.dcf", CanOpenWriteOptions.Validated);
 ```
 
 ---

@@ -12,11 +12,11 @@ CPJ files use the same INI-based syntax as EDS and DCF files.
 using EdsDcfNet;
 
 // Read from file
-var cpj = CanOpenFile.ReadCpj("nodelist.cpj");
+var cpj = CanOpenFile.Cpj.ReadFile("nodelist.cpj");
 
 // Read from string
 string content = File.ReadAllText("nodelist.cpj");
-var cpj = CanOpenFile.ReadCpjFromString(content);
+var cpj = CanOpenFile.Cpj.ReadString(content);
 ```
 
 ---
@@ -45,7 +45,7 @@ NodelistProject
 ## Iterating Networks and Nodes
 
 ```csharp
-var cpj = CanOpenFile.ReadCpj("production.cpj");
+var cpj = CanOpenFile.Cpj.ReadFile("production.cpj");
 
 foreach (var network in cpj.Networks)
 {
@@ -108,10 +108,10 @@ project.Networks.Add(network);
 
 ```csharp
 // Write to file (UTF-8 without BOM, nodes ordered by node ID)
-CanOpenFile.WriteCpj(project, "network.cpj");
+CanOpenFile.Cpj.WriteFile(project, "network.cpj");
 
 // Write to string
-string cpjContent = CanOpenFile.WriteCpjToString(project);
+string cpjContent = CanOpenFile.Cpj.WriteToString(project);
 ```
 
 **Ordering:** Nodes are written sorted by node ID. Multiple networks are written as `[Topology]`, `[Topology2]`, `[Topology3]`, etc.
@@ -146,7 +146,7 @@ project.Networks.Add(new NetworkTopology
 });
 
 // Written as [Topology] and [Topology2] in the CPJ file
-CanOpenFile.WriteCpj(project, "multiline.cpj");
+CanOpenFile.Cpj.WriteFile(project, "multiline.cpj");
 ```
 
 ---
@@ -173,14 +173,14 @@ using EdsDcfNet;
 using EdsDcfNet.Models;
 
 // 1. Read all EDS files and convert to DCF
-var plcEds  = CanOpenFile.ReadEds("plc.eds");
-var ioEds   = CanOpenFile.ReadEds("io_module.eds");
+var plcEds  = CanOpenFile.Eds.ReadFile("plc.eds");
+var ioEds   = CanOpenFile.Eds.ReadFile("io_module.eds");
 
-var plcDcf  = CanOpenFile.EdsToDcf(plcEds,  nodeId: 1, baudrate: 500, nodeName: "PLC");
-var ioDcf   = CanOpenFile.EdsToDcf(ioEds,   nodeId: 2, baudrate: 500, nodeName: "IO Module");
+var plcDcf  = CanOpenFile.Eds.ConvertToDcf(plcEds,  nodeId: 1, baudrate: 500, nodeName: "PLC");
+var ioDcf   = CanOpenFile.Eds.ConvertToDcf(ioEds,   nodeId: 2, baudrate: 500, nodeName: "IO Module");
 
-CanOpenFile.WriteDcf(plcDcf, "plc_node1.dcf");
-CanOpenFile.WriteDcf(ioDcf,  "io_node2.dcf");
+CanOpenFile.Dcf.WriteFile(plcDcf, "plc_node1.dcf");
+CanOpenFile.Dcf.WriteFile(ioDcf,  "io_node2.dcf");
 
 // 2. Create the network topology
 var project = new NodelistProject();
@@ -193,7 +193,7 @@ project.Networks.Add(new NetworkTopology
         [2] = new NetworkNode { NodeId = 2, Present = true, Name = "IO Module", DcfFileName = "io_node2.dcf" }
     }
 });
-CanOpenFile.WriteCpj(project, "my_network.cpj");
+CanOpenFile.Cpj.WriteFile(project, "my_network.cpj");
 ```
 
 ---
@@ -203,9 +203,9 @@ CanOpenFile.WriteCpj(project, "my_network.cpj");
 Unknown CPJ sections are preserved in `AdditionalSections` and written back unchanged:
 
 ```csharp
-var cpj = CanOpenFile.ReadCpj("vendor_tool.cpj");
+var cpj = CanOpenFile.Cpj.ReadFile("vendor_tool.cpj");
 // Modify only what you need...
-CanOpenFile.WriteCpj(cpj, "vendor_tool_modified.cpj");
+CanOpenFile.Cpj.WriteFile(cpj, "vendor_tool_modified.cpj");
 // Vendor-specific sections are preserved
 ```
 

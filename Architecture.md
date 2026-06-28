@@ -12,6 +12,12 @@ For a detailed ARC42 architecture document, see the [`docs/architecture/`](https
 EdsDcfNet (NuGet Package)
 │
 ├── CanOpenFile          — Static facade (public API entry point)
+│   ├── Eds / Dcf / Cpj / Xdd / Xdc   — Format-specific operation entry points
+│   ├── Validate / EnsureValid        — Model validation
+│   └── (legacy Read* / Write* / EdsToDcf — obsolete, delegate to entry points)
+│
+├── Validation/
+│   └── CanOpenModelValidator — Commissioning and OD consistency rules
 │
 ├── Parsers/
 │   ├── IniParser        — Raw INI text → sections dictionary
@@ -41,8 +47,9 @@ EdsDcfNet (NuGet Package)
 │
 └── Exceptions/
     ├── EdsParseException
-    ├── EdsWriteException
-    └── DcfWriteException
+    ├── EdsWriteException / DcfWriteException / CpjWriteException
+    ├── XddWriteException / XdcWriteException
+    └── ModelValidationException
 ```
 
 ---
@@ -54,10 +61,10 @@ EdsDcfNet (NuGet Package)
 `CanOpenFile` is a **static class** with static methods. The library holds no state between calls — every call is self-contained. This makes usage simple:
 
 ```csharp
-var eds = CanOpenFile.ReadEds("device.eds");  // no instantiation needed
+var eds = CanOpenFile.Eds.ReadFile("device.eds");  // no instantiation needed
 ```
 
-**Trade-off:** Static methods are harder to mock in consumer unit tests. Use `ReadEdsFromString` / `WriteEdsToString` and `WriteDcfToString` for testability without a file system.
+**Trade-off:** Static methods are harder to mock in consumer unit tests. Use `Eds.ReadString` / `Eds.WriteToString` and `Dcf.WriteToString` for testability without a file system.
 
 ---
 
@@ -75,7 +82,7 @@ A **custom `IniParser`** is implemented instead of using an external library. Re
 `ElectronicDataSheet` and `DeviceConfigurationFile` are **separate classes** (no inheritance):
 - EDS is a device template; DCF is a configured instance for one specific node
 - DCF always has `DeviceCommissioning`; EDS never does
-- The `EdsToDcf` conversion makes the transformation explicit and type-safe
+- The `Eds.ConvertToDcf` conversion makes the transformation explicit and type-safe
 
 ---
 
@@ -85,7 +92,7 @@ A **custom `IniParser`** is implemented instead of using an external library. Re
 - `XddReader` and `XdcReader` populate the same model as `EdsReader` and `DcfReader`
 - `ApplicationProcess` is the only XDD/XDC-exclusive property — it is `null` for EDS/DCF
 - Consumer code can work uniformly with the model regardless of source format
-- `EdsToDcf` conversion works on XDD-sourced models exactly as on EDS-sourced models
+- `Eds.ConvertToDcf` conversion works on XDD-sourced models exactly as on EDS-sourced models
 
 ---
 
@@ -166,9 +173,10 @@ ElectronicDataSheet (model)          ApplicationProcess = <parsed model | null>
 ElectronicDataSheet
     │
     ▼
-EdsToDcf()
+Eds.ConvertToDcf()
     ├── Deep copy of all model objects
     ├── Create DeviceCommissioning (nodeId, baudrate, nodeName)
+    ├── Increment FileRevision (clamped at 255)
     └── Evaluate $NODEID formulas via ValueConverter
     │
     ▼

@@ -7,6 +7,7 @@
 ### Getting Started
 - [[Installation & Setup|Getting-Started]]
 - [[Quick Start Examples|Getting-Started#quick-start]]
+- [[Migration Guide|Migration-Guide]]
 
 ---
 

@@ -17,14 +17,14 @@ XDD/XDC files use a well-defined XML schema and may contain an additional `Appli
 using EdsDcfNet;
 
 // Read from file
-var xdd = CanOpenFile.ReadXdd("device.xdd");
+var xdd = CanOpenFile.Xdd.ReadFile("device.xdd");
 
 // Read from string
 string content = File.ReadAllText("device.xdd");
-var xdd = CanOpenFile.ReadXddFromString(content);
+var xdd = CanOpenFile.Xdd.ReadString(content);
 ```
 
-`ReadXdd` returns an `ElectronicDataSheet` — the same model used for EDS files. All device info, object dictionary, and modular device properties are populated exactly as with EDS.
+`Xdd.ReadFile` returns an `ElectronicDataSheet` — the same model used for EDS files. All device info, object dictionary, and modular device properties are populated exactly as with EDS.
 
 ---
 
@@ -34,14 +34,14 @@ var xdd = CanOpenFile.ReadXddFromString(content);
 using EdsDcfNet;
 
 // Read from file
-var xdc = CanOpenFile.ReadXdc("configured_device.xdc");
+var xdc = CanOpenFile.Xdc.ReadFile("configured_device.xdc");
 
 // Read from string
 string content = File.ReadAllText("device.xdc");
-var xdc = CanOpenFile.ReadXdcFromString(content);
+var xdc = CanOpenFile.Xdc.ReadString(content);
 ```
 
-`ReadXdc` returns a `DeviceConfigurationFile` — the same model used for DCF files. The `DeviceCommissioning` section (node ID, baud rate, node name) is populated from the XDC commissioning data.
+`Xdc.ReadFile` returns a `DeviceConfigurationFile` — the same model used for DCF files. The `DeviceCommissioning` section (node ID, baud rate, node name) is populated from the XDC commissioning data.
 
 ```csharp
 Console.WriteLine($"Node ID:  {xdc.DeviceCommissioning.NodeId}");
@@ -54,10 +54,10 @@ Console.WriteLine($"Baudrate: {xdc.DeviceCommissioning.Baudrate} kbit/s");
 
 ```csharp
 // Write to file
-CanOpenFile.WriteXdd(xdd, "device_output.xdd");
+CanOpenFile.Xdd.WriteFile(xdd, "device_output.xdd");
 
 // Write to string
-string xddContent = CanOpenFile.WriteXddToString(xdd);
+string xddContent = CanOpenFile.Xdd.WriteToString(xdd);
 ```
 
 ---
@@ -66,10 +66,10 @@ string xddContent = CanOpenFile.WriteXddToString(xdd);
 
 ```csharp
 // Write to file
-CanOpenFile.WriteXdc(xdc, "configured_output.xdc");
+CanOpenFile.Xdc.WriteFile(xdc, "configured_output.xdc");
 
 // Write to string
-string xdcContent = CanOpenFile.WriteXdcToString(xdc);
+string xdcContent = CanOpenFile.Xdc.WriteToString(xdc);
 ```
 
 ---
@@ -85,7 +85,7 @@ XDD/XDC files may include an `ApplicationProcess` element describing device para
 ### Checking for ApplicationProcess
 
 ```csharp
-var xdd = CanOpenFile.ReadXdd("device.xdd");
+var xdd = CanOpenFile.Xdd.ReadFile("device.xdd");
 
 if (xdd.ApplicationProcess is { } ap)
 {
@@ -101,7 +101,7 @@ else
 ### Iterating Parameters
 
 ```csharp
-var xdd = CanOpenFile.ReadXdd("device.xdd");
+var xdd = CanOpenFile.Xdd.ReadFile("device.xdd");
 
 if (xdd.ApplicationProcess is { } ap)
 {
@@ -254,7 +254,7 @@ if (xdd.ApplicationProcess is { } ap)
 using EdsDcfNet;
 
 // 1. Read XDD
-var xdd = CanOpenFile.ReadXdd("device.xdd");
+var xdd = CanOpenFile.Xdd.ReadFile("device.xdd");
 
 Console.WriteLine($"Device: {xdd.DeviceInfo.ProductName}");
 Console.WriteLine($"Objects: {xdd.ObjectDictionary.Objects.Count}");
@@ -270,13 +270,13 @@ if (xdd.ApplicationProcess is { } ap)
 }
 
 // 3. Convert to XDC (node-specific configuration)
-var xdc = CanOpenFile.EdsToDcf(xdd, nodeId: 5, baudrate: 500, nodeName: "MySensor");
+var xdc = CanOpenFile.Eds.ConvertToDcf(xdd, nodeId: 5, baudrate: 500, nodeName: "MySensor");
 
 // 4. Write as XDC
-CanOpenFile.WriteXdc(xdc, "device_node5.xdc");
+CanOpenFile.Xdc.WriteFile(xdc, "device_node5.xdc");
 
 // or as DCF (interoperable with EDS/DCF tools)
-CanOpenFile.WriteDcf(xdc, "device_node5.dcf");
+CanOpenFile.Dcf.WriteFile(xdc, "device_node5.dcf");
 ```
 
 ---
@@ -288,7 +288,7 @@ using EdsDcfNet.Exceptions;
 
 try
 {
-    var xdd = CanOpenFile.ReadXdd("device.xdd");
+    var xdd = CanOpenFile.Xdd.ReadFile("device.xdd");
 }
 catch (EdsParseException ex)
 {

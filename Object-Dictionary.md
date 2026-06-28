@@ -218,7 +218,7 @@ var rpdoMap = od.GetPdoMappingParameters(transmit: false);
 using EdsDcfNet;
 using EdsDcfNet.Extensions;
 
-var dcf = CanOpenFile.ReadDcf("device.dcf");
+var dcf = CanOpenFile.Dcf.ReadFile("device.dcf");
 var od = dcf.ObjectDictionary;
 
 // Read the current heartbeat value
@@ -232,7 +232,7 @@ od.SetParameterValue(0x1017, "2000");
 Console.WriteLine($"New heartbeat: {od.GetParameterValue(0x1017)} ms");
 
 // Save
-CanOpenFile.WriteDcf(dcf, "device_modified.dcf");
+CanOpenFile.Dcf.WriteFile(dcf, "device_modified.dcf");
 ```
 
 ---
