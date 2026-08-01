@@ -63,16 +63,37 @@ catch (ModelValidationException ex)
 | `Message` | `string` | Summary of the first validation issue |
 | `Issues` | `IReadOnlyList<ValidationIssue>` | All validation issues that blocked the write |
 
-You can also validate without writing:
+You can also validate without writing (sync or async):
 
 ```csharp
 using EdsDcfNet.Validation;
 
 var issues = CanOpenFile.Validate(dcf);
 CanOpenFile.EnsureValid(dcf); // throws ModelValidationException when issues exist
+
+var asyncIssues = await CanOpenFile.ValidateAsync(dcf, cancellationToken);
+await CanOpenFile.EnsureValidAsync(dcf, cancellationToken);
 ```
 
 See [[API Reference|API-Reference#model-validation]] for the full rule set.
+
+---
+
+### Typed Object Dictionary Conversion Errors
+
+Typed OD helpers (`GetParameterValueAsObject`, `GetParameterValue<T>`, typed `SetParameterValue`) and `CanOpenValueConverter` throw standard .NET exceptions rather than library-specific ones:
+
+| Exception | Typical cause |
+|-----------|---------------|
+| `KeyNotFoundException` | `GetParameterValue<T>` when the object or value is missing |
+| `InvalidOperationException` | Missing/`0` `DataType`, or `$NODEID` formula without `nodeId` |
+| `InvalidCastException` | Requested `T` does not match the converted .NET type |
+| `FormatException` / `OverflowException` | Malformed or out-of-range literal on parse |
+| `ArgumentException` | Out-of-range or wrong CLR type on format/set |
+| `NotSupportedException` | DOMAIN, TIME_OF_DAY, TIME_DIFFERENCE, or unknown `DataType` |
+| `ArgumentNullException` | `null` value passed to typed set / converter |
+
+REAL32/REAL64 reject `NaN` and non-finite values so writers never persist `Infinity`. Details: [[Object Dictionary|Object-Dictionary#typed-value-access-v1110]].
 
 ---
 

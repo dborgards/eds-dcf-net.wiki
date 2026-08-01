@@ -88,6 +88,28 @@ var dcf = CanOpenFile.Eds.ConvertToDcf(eds, nodeId: 2, baudrate: 500, nodeName: 
 CanOpenFile.Dcf.WriteFile(dcf, "device_node2.dcf");
 ```
 
+### Typed Object Dictionary Access
+
+```csharp
+using EdsDcfNet;
+using EdsDcfNet.Extensions;
+
+var dcf = CanOpenFile.Dcf.ReadFile("configured_device.dcf");
+var od = dcf.ObjectDictionary;
+
+// Read as .NET types derived from each entry's CANopen DataType
+ushort heartbeat = od.GetParameterValue<ushort>(0x1017);
+uint mapping = od.GetParameterValue<uint>(0x1A00, 0x01);
+
+// Write typed values (validated and formatted into ParameterValue)
+od.SetParameterValue(0x1017, (object)(ushort)1000);
+od.SetParameterValue(0x1A00, 0x01, (object)0x60000108U);
+
+CanOpenFile.Dcf.WriteFile(dcf, "configured_device_updated.dcf");
+```
+
+Full mapping, `$NODEID` evaluation, and exception behavior: [[Object Dictionary|Object-Dictionary#typed-value-access-v1110]].
+
 ### Reading an XDD File (CiA 311 XML)
 
 ```csharp

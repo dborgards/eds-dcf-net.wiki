@@ -22,6 +22,7 @@
 
 ### Data Model
 - [[Object Dictionary|Object-Dictionary]]
+- [[Typed OD Values|Object-Dictionary#typed-value-access-v1110]]
 
 ---
 

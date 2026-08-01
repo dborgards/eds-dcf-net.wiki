@@ -1,6 +1,6 @@
 # Object Dictionary
 
-The **Object Dictionary (OD)** is the central data structure of every CANopen device. Each entry is addressed by a 16-bit index and an optional 8-bit sub-index. EdsDcfNet provides both direct dictionary access and convenient extension methods.
+The **Object Dictionary (OD)** is the central data structure of every CANopen device. Each entry is addressed by a 16-bit index and an optional 8-bit sub-index. EdsDcfNet exposes the OD as a **fully typed, editable application API** — not just parser state — with both direct dictionary access and convenient extension methods.
 
 ---
 
@@ -135,25 +135,135 @@ if (obj != null)
     Console.WriteLine(obj.ParameterName);
 ```
 
-### Reading Values
+### Reading and Writing String Values
 
 ```csharp
-// Returns ParameterValue if set, otherwise null
+// Prefers ParameterValue, falls back to DefaultValue; null if neither is set
 string? value = od.GetParameterValue(0x1017);
 string? subValue = od.GetParameterValue(0x1800, subIndex: 0x01);
-```
 
-### Writing Values
-
-```csharp
 // Returns true if the object was found and value was set
 bool ok = od.SetParameterValue(0x1017, "1000");
-
-// For sub-objects
 bool ok2 = od.SetParameterValue(0x1800, subIndex: 0x02, "255");
 ```
 
-`SetParameterValue` returns `false` (and does not throw) if the object or sub-object does not exist.
+`SetParameterValue` (string overloads) returns `false` (and does not throw) if the object or sub-object does not exist. String getters leave `$NODEID` formulas unevaluated.
+
+---
+
+## Typed Value Access (v1.11.0)
+
+Typed helpers convert between the textual EDS/DCF representation and the .NET type indicated by each entry's CANopen `DataType`. Use them when you want range-checked, type-safe reads and writes instead of raw strings.
+
+```csharp
+using EdsDcfNet.Extensions;
+
+var od = dcf.ObjectDictionary;
+
+// Boxed conversion — .NET type follows DataType (UNSIGNED32 → uint)
+object? deviceType = od.GetParameterValueAsObject(0x1000);
+
+// Strongly typed — throws KeyNotFoundException if the value is missing
+ushort heartbeatMs = od.GetParameterValue<ushort>(0x1017);
+uint mapping = od.GetParameterValue<uint>(0x1A00, subIndex: 0x01);
+
+// Pass a .NET value; it is validated and formatted into ParameterValue
+od.SetParameterValue(0x1017, (object)(ushort)2000);
+od.SetParameterValue(0x1A00, 0x01, (object)0x60000108U);
+
+// Evaluate $NODEID formulas when reading typed values
+uint cobId = od.GetParameterValue<uint>(0x1800, subIndex: 0x01, nodeId: 5);
+// Object-level read with nodeId: second positional arg is always sub-index —
+// pass nodeId by name
+uint value = od.GetParameterValue<uint>(0x2002, nodeId: 5);
+```
+
+### Resolution Order
+
+1. Non-empty `ParameterValue` (configured / DCF)
+2. Otherwise non-empty `DefaultValue` (EDS template)
+3. Otherwise `null` / missing
+
+Empty or whitespace-only configured values fall through to the default (except VISIBLE_STRING / UNICODE_STRING, where whitespace is meaningful content).
+
+### Supported CANopen Data Types
+
+| DataType | Name | .NET type |
+|----------|------|-----------|
+| `0x0001` | BOOLEAN | `bool` |
+| `0x0002` | INTEGER8 | `sbyte` |
+| `0x0003` | INTEGER16 | `short` |
+| `0x0004` | INTEGER32 | `int` |
+| `0x0005` | UNSIGNED8 | `byte` |
+| `0x0006` | UNSIGNED16 | `ushort` |
+| `0x0007` | UNSIGNED32 | `uint` |
+| `0x0008` | REAL32 | `float` |
+| `0x0009` | VISIBLE_STRING | `string` |
+| `0x000A` | OCTET_STRING | `byte[]` |
+| `0x000B` | UNICODE_STRING | `string` |
+| `0x0010` | INTEGER24 | `int` |
+| `0x0011` | REAL64 | `double` |
+| `0x0012`–`0x0015` | INTEGER40/48/56/64 | `long` |
+| `0x0016` | UNSIGNED24 | `uint` |
+| `0x0018`–`0x001B` | UNSIGNED40/48/56/64 | `ulong` |
+
+**Not supported for typed conversion:**
+
+| DataType | Reason |
+|----------|--------|
+| `0x000C` / `0x000D` | TIME_OF_DAY / TIME_DIFFERENCE — no interoperable EDS/DCF ↔ .NET mapping |
+| `0x000F` | DOMAIN — payload is referenced via `UploadFile` / `DownloadFile`, not an inline value |
+
+Integer literals may use decimal, hexadecimal (`0x…`), or octal notation. OCTET_STRING accepts hex with optional spaces/dashes (e.g. `01 02-fe`).
+
+### `$NODEID` Formulas
+
+Typed reads evaluate formulas such as `$NODEID`, `$NODEID+0x200`, or `$NODEID-2` when you pass `nodeId`. The string overloads of `GetParameterValue` return the formula text unchanged. Omitting `nodeId` when a formula is present throws `InvalidOperationException`.
+
+### Exceptions and Failure Modes
+
+| Situation | Behavior |
+|-----------|----------|
+| Object / sub-object missing | `GetParameterValueAsObject` → `null`; `GetParameterValue<T>` → `KeyNotFoundException`; typed `SetParameterValue` → `false` |
+| Value missing (no ParameterValue/DefaultValue) | Same as above |
+| Missing or zero `DataType` | `InvalidOperationException` |
+| Wrong `T` for the converted .NET type | `InvalidCastException` |
+| Malformed literal | `FormatException` (via converter) |
+| Out-of-range integer | `OverflowException` / `ArgumentException` on set |
+| Non-finite REAL32/REAL64 (`NaN`, ±∞, or values that saturate) | Rejected — never persisted as `Infinity` |
+| Unsupported data type (DOMAIN, TIME_*, unknown) | `NotSupportedException` |
+| `null` passed to typed set | `ArgumentNullException` |
+
+String overloads remain available when you need exact control of the serialized text (hex vs decimal, preserving a `$NODEID` formula, etc.).
+
+Low-level conversion without an OD entry is available as `CanOpenValueConverter.Parse` / `.Format` in `EdsDcfNet.Utilities`.
+
+---
+
+## Creating Objects Programmatically
+
+```csharp
+using EdsDcfNet.Extensions;
+using EdsDcfNet.Models;
+
+var od = dcf.ObjectDictionary;
+
+od.ManufacturerObjects.Add(0x2000);
+od.Objects[0x2000] = new CanOpenObject
+{
+    Index = 0x2000,
+    ParameterName = "Application mode",
+    ObjectType = 0x07,       // VAR
+    DataType = 0x0005,       // UNSIGNED8
+    AccessType = AccessType.ReadWrite,
+    DefaultValue = "0",
+    ParameterValue = "1",
+    PdoMapping = true
+};
+
+od.SetParameterValue(0x2000, (object)(byte)2);
+CanOpenFile.Dcf.WriteFile(dcf, "updated.dcf");
+```
 
 ---
 
@@ -221,17 +331,16 @@ using EdsDcfNet.Extensions;
 var dcf = CanOpenFile.Dcf.ReadFile("device.dcf");
 var od = dcf.ObjectDictionary;
 
-// Read the current heartbeat value
-string? current = od.GetParameterValue(0x1017);
+// Typed read/write (preferred when DataType is known)
+ushort current = od.GetParameterValue<ushort>(0x1017);
 Console.WriteLine($"Current heartbeat: {current} ms");
 
-// Set a new value
+od.SetParameterValue(0x1017, (object)(ushort)2000);
+Console.WriteLine($"New heartbeat: {od.GetParameterValue<ushort>(0x1017)} ms");
+
+// Or keep exact textual control
 od.SetParameterValue(0x1017, "2000");
 
-// Verify
-Console.WriteLine($"New heartbeat: {od.GetParameterValue(0x1017)} ms");
-
-// Save
 CanOpenFile.Dcf.WriteFile(dcf, "device_modified.dcf");
 ```
 

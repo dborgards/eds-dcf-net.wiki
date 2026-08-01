@@ -2,7 +2,7 @@
 
 **EdsDcfNet** is a comprehensive, zero-dependency C# .NET library for reading and writing CANopen device description files according to **CiA DS 306 v1.4** and **CiA 311**.
 
-> Wiki documentation aligned with **v1.9.0** (June 2026).
+> Wiki documentation aligned with **v1.11.0** (August 2026).
 
 [![NuGet Version](https://img.shields.io/nuget/v/EdsDcfNet)](https://www.nuget.org/packages/EdsDcfNet)
 [![Build Status](https://github.com/dborgards/eds-dcf-net/actions/workflows/build.yml/badge.svg)](https://github.com/dborgards/eds-dcf-net/actions/workflows/build.yml)
@@ -22,17 +22,16 @@ CANopen is a communication protocol for industrial automation systems. Every CAN
 | **XDD** (XML Device Description) | XML | CiA 311 XML equivalent of EDS; supports structured `ApplicationProcess` model |
 | **XDC** (XML Device Configuration) | XML | CiA 311 XML equivalent of DCF; configured instance including commissioning data |
 
-EdsDcfNet lets you read, write, create, and convert all five file formats from C# with a simple, intuitive API.
+EdsDcfNet lets you read, write, create, and convert all five file formats from C# with a simple, intuitive API. The Object Dictionary is a first-class, editable model — not limited to file conversion.
 
-### What's New in v1.9.0
+### What's New in v1.11.0
 
-- **Format entry points** — `CanOpenFile.Eds`, `.Dcf`, `.Cpj`, `.Xdd`, `.Xdc` are the canonical API
-- **Write validation** — `CanOpenWriteOptions.Validated` validates models before serializing
-- **`CanOpenFileOptions`** — configurable input size limits on all read operations
-- **Extended validation** — `CanOpenFile.Validate` / `EnsureValid` for EDS, DCF, and CPJ models
-- **Legacy facade deprecation** — `Read*` / `Write*` / `EdsToDcf` overloads marked `[Obsolete]` (advisory)
+- **Typed OD value access** — `GetParameterValueAsObject`, `GetParameterValue<T>`, and typed `SetParameterValue` convert values according to each entry's CANopen `DataType`
+- **`$NODEID` evaluation** — optional `nodeId` on typed getters resolves formulas such as `$NODEID+0x200`
+- **Finite REAL32/REAL64** — `NaN` and non-finite values are rejected instead of being written as `Infinity`
+- **String overloads unchanged** — keep exact textual control when you need it
 
-See [[Migration Guide|Migration-Guide]] for upgrade instructions.
+Earlier highlights (v1.9–v1.10): format entry points (`CanOpenFile.Eds` / `.Dcf` / …), write validation, async `ValidateAsync` / `EnsureValidAsync`, and public `CanOpenNodeId` helpers. See [[Object Dictionary|Object-Dictionary]] and [[Migration Guide|Migration-Guide]].
 
 ---
 
@@ -49,6 +48,7 @@ See [[Migration Guide|Migration-Guide]] for upgrade instructions.
 | Model Validation | Validate commissioning values and OD consistency before writing |
 | Stream & Async I/O | Read/write from streams with sync and async overloads |
 | Type-Safe Models | Fully typed models for all CANopen objects |
+| Typed OD Values | Read/write OD entries as .NET types via `DataType` conversion |
 | Typed ApplicationProcess | Full programmatic access to CiA 311 §6.4.5 parameters |
 | Modular Devices | Bus couplers with pluggable I/O modules |
 | Zero Dependencies | No external NuGet packages required |
@@ -74,6 +74,7 @@ See [[Migration Guide|Migration-Guide]] for upgrade instructions.
 
 ### Object Dictionary
 - [[Object Dictionary Access|Object-Dictionary]]
+- [[Typed Value Access|Object-Dictionary#typed-value-access-v1110]]
 - [[Extension Methods|Object-Dictionary#extension-methods]]
 
 ### Reference

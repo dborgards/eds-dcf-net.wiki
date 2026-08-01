@@ -1,6 +1,6 @@
 # API Reference
 
-The public API surface of EdsDcfNet (v1.9.0). All file operations are available through format-specific entry points on the static `CanOpenFile` class, plus extension methods on `ObjectDictionary`.
+The public API surface of EdsDcfNet (v1.11.0). All file operations are available through format-specific entry points on the static `CanOpenFile` class, plus typed and string extension methods on `ObjectDictionary`.
 
 ---
 
@@ -131,12 +131,20 @@ IReadOnlyList<ValidationIssue> Validate(ElectronicDataSheet eds)
 IReadOnlyList<ValidationIssue> Validate(DeviceConfigurationFile dcf)
 IReadOnlyList<ValidationIssue> Validate(NodelistProject cpj)
 
+Task<IReadOnlyList<ValidationIssue>> ValidateAsync(ElectronicDataSheet eds, CancellationToken cancellationToken = default)
+Task<IReadOnlyList<ValidationIssue>> ValidateAsync(DeviceConfigurationFile dcf, CancellationToken cancellationToken = default)
+Task<IReadOnlyList<ValidationIssue>> ValidateAsync(NodelistProject cpj, CancellationToken cancellationToken = default)
+
 void EnsureValid(ElectronicDataSheet eds)
 void EnsureValid(DeviceConfigurationFile dcf)
 void EnsureValid(NodelistProject cpj)
+
+Task EnsureValidAsync(ElectronicDataSheet eds, CancellationToken cancellationToken = default)
+Task EnsureValidAsync(DeviceConfigurationFile dcf, CancellationToken cancellationToken = default)
+Task EnsureValidAsync(NodelistProject cpj, CancellationToken cancellationToken = default)
 ```
 
-`Validate` returns path-based `ValidationIssue` entries (empty list when valid). `EnsureValid` throws `ModelValidationException` when issues are found.
+`Validate` / `ValidateAsync` return path-based `ValidationIssue` entries (empty list when valid). `EnsureValid` / `EnsureValidAsync` throw `ModelValidationException` when issues are found. Async overloads support cooperative cancellation.
 
 Current checks include:
 - Commissioning constraints (Node-ID range `1..127` for commissioned nodes; `NodeId == 0` accepted only when commissioning is omitted)
@@ -283,6 +291,8 @@ All properties of `ElectronicDataSheet`, plus:
 | `SubObjects` | `Dictionary<byte, CanOpenSubObject>` | Sub-objects (ARRAY/RECORD) |
 | `ObjectLinks` | `List<ushort>` | Linked object indices |
 | `ObjFlags` | `uint` | Object flags bitfield |
+| `UploadFile` | `string?` | DOMAIN upload payload file reference (DCF) |
+| `DownloadFile` | `string?` | DOMAIN download payload file reference (DCF) |
 
 ---
 
@@ -341,17 +351,67 @@ See [[Reading and Writing XDD/XDC Files|Reading-and-Writing-XDD-XDC-Files]] for 
 using EdsDcfNet.Extensions;
 ```
 
+### Lookup and string values
+
 | Method | Returns | Description |
 |--------|---------|-------------|
 | `GetObject(ushort index)` | `CanOpenObject?` | Get object by index, null if not found |
 | `GetSubObject(ushort index, byte subIndex)` | `CanOpenSubObject?` | Get sub-object, null if not found |
-| `SetParameterValue(ushort index, string value)` | `bool` | Set VAR value; returns false if not found |
-| `SetParameterValue(ushort index, byte subIndex, string value)` | `bool` | Set sub-object value; returns false if not found |
-| `GetParameterValue(ushort index)` | `string?` | Get VAR ParameterValue |
-| `GetParameterValue(ushort index, byte subIndex)` | `string?` | Get sub-object ParameterValue |
+| `GetParameterValue(ushort index)` | `string?` | ParameterValue, else DefaultValue; null if missing |
+| `GetParameterValue(ushort index, byte subIndex)` | `string?` | Same for a sub-object (`$NODEID` left unevaluated) |
+| `SetParameterValue(ushort index, string value)` | `bool` | Set textual value; `false` if not found |
+| `SetParameterValue(ushort index, byte subIndex, string value)` | `bool` | Set textual sub-object value; `false` if not found |
+
+### Typed values (v1.11.0)
+
+| Method | Returns | Description |
+|--------|---------|-------------|
+| `GetParameterValueAsObject(ushort index, byte? subIndex = null, byte? nodeId = null)` | `object?` | Converted value (or `null` if missing); type follows `DataType` |
+| `GetParameterValue<T>(ushort index, byte? subIndex = null, byte? nodeId = null)` | `T` | Strongly typed value; throws if missing or wrong `T` |
+| `SetParameterValue(ushort index, object value)` | `bool` | Format and set by `DataType`; `false` if object missing |
+| `SetParameterValue(ushort index, byte subIndex, object value)` | `bool` | Same for a sub-object |
+
+Notes:
+- The second positional argument is always the sub-index; pass `nodeId` by name for object-level typed reads.
+- Missing / zero `DataType` → `InvalidOperationException`. REAL32/REAL64 must be finite.
+- DOMAIN (`0x000F`) and TIME types are not supported for typed conversion — use `UploadFile` / `DownloadFile` for DOMAIN.
+- See [[Object Dictionary|Object-Dictionary#typed-value-access-v1110]] for the full data-type mapping and exception table.
+
+### Queries
+
+| Method | Returns | Description |
+|--------|---------|-------------|
 | `GetObjectsByType(ObjectCategory category)` | `IEnumerable<CanOpenObject>` | Filter by Mandatory/Optional/Manufacturer |
 | `GetPdoCommunicationParameters(bool transmit)` | `IEnumerable<CanOpenObject>` | TPDO (0x1800–) or RPDO (0x1400–) com params |
 | `GetPdoMappingParameters(bool transmit)` | `IEnumerable<CanOpenObject>` | TPDO (0x1A00–) or RPDO (0x1600–) mappings |
+
+---
+
+## `CanOpenValueConverter`
+
+```csharp
+using EdsDcfNet.Utilities;
+
+object Parse(string value, ushort dataType, byte? nodeId = null)
+string Format(object value, ushort dataType)
+```
+
+Low-level conversion between EDS/DCF textual values and .NET types for a given CANopen data type index. Used internally by the typed OD extensions; call directly when you already have a string/`DataType` pair outside an `ObjectDictionary` entry.
+
+---
+
+## `CanOpenNodeId`
+
+```csharp
+using EdsDcfNet;
+
+CanOpenNodeId.MinValue        // 1
+CanOpenNodeId.MaxValue        // 127
+CanOpenNodeId.RangeDescription // "1..127"
+CanOpenNodeId.IsInRange(nodeId)
+```
+
+Public Node-ID range constants and helper (CiA 306: 1..127). Validation messages reference `RangeDescription`.
 
 ---
 

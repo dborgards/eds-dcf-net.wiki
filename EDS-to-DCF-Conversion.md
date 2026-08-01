@@ -105,9 +105,10 @@ var eds = CanOpenFile.Eds.ReadFile("device.eds");
 var dcf = CanOpenFile.Eds.ConvertToDcf(eds, nodeId: 4, baudrate: 500, nodeName: "Drive");
 
 // Override specific parameter values
-dcf.ObjectDictionary.SetParameterValue(0x1017, "1000");           // Heartbeat = 1000 ms
-dcf.ObjectDictionary.SetParameterValue(0x6000, 0x00, "8");        // Sub-count
-dcf.ObjectDictionary.SetParameterValue(0x6000, 0x01, "0xFF");     // Output byte
+dcf.ObjectDictionary.SetParameterValue(0x1017, (object)(ushort)1000); // Heartbeat = 1000 ms
+dcf.ObjectDictionary.SetParameterValue(0x6000, 0x00, (object)(byte)8); // Sub-count
+dcf.ObjectDictionary.SetParameterValue(0x6000, 0x01, (object)(byte)0xFF); // Output byte
+// String overloads remain available when you need exact textual control
 
 // Update commissioning info
 dcf.DeviceCommissioning.NetworkName = "Production Line A";

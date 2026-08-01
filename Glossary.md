@@ -142,7 +142,7 @@ The package manager for .NET. EdsDcfNet is published as the `EdsDcfNet` NuGet pa
 ## O
 
 **Object Dictionary (OD)**
-The central data object directory of every CANopen device. Each entry is addressable by a 16-bit index (0x0000–0xFFFF) and an optional 8-bit sub-index (0x00–0xFF).
+The central data object directory of every CANopen device. Each entry is addressable by a 16-bit index (0x0000–0xFFFF) and an optional 8-bit sub-index (0x00–0xFF). In EdsDcfNet, OD values can be read and written as strings or as typed .NET values via each entry's CANopen `DataType` (see [[Object Dictionary|Object-Dictionary]]).
 
 **ObjectType**
 The type of an OD entry: VAR (0x07), ARRAY (0x08), RECORD (0x09), or others (NULL, DOMAIN, DEFTYPE, DEFSTRUCT).

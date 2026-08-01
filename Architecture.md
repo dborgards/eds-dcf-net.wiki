@@ -40,10 +40,11 @@ EdsDcfNet (NuGet Package)
 │   └── ... (DeviceInfo, ObjectDictionary, NodelistProject, …)
 │
 ├── Utilities/
-│   └── ValueConverter   — Number/boolean/AccessType parsing and formatting
+│   ├── ValueConverter          — Number/boolean/AccessType parsing and formatting
+│   └── CanOpenValueConverter   — Typed OD value Parse/Format by CANopen DataType
 │
 ├── Extensions/
-│   └── ObjectDictionaryExtensions — Convenience methods on ObjectDictionary
+│   └── ObjectDictionaryExtensions — Lookup, string + typed OD value access, PDO helpers
 │
 └── Exceptions/
     ├── EdsParseException
@@ -254,8 +255,9 @@ eds-dcf-net/
 │       ├── Models/                 # Data models (incl. ApplicationProcess + Ap* types)
 │       ├── Parsers/                # EDS/DCF/CPJ/XDD/XDC parsers
 │       ├── Writers/                # EDS/DCF/CPJ/XDD/XDC writers
-│       ├── Utilities/              # ValueConverter
-│       ├── Extensions/             # ObjectDictionaryExtensions
+│       ├── Utilities/              # ValueConverter, CanOpenValueConverter
+│       ├── Extensions/             # ObjectDictionaryExtensions (incl. typed OD access)
+│       ├── CanOpenNodeId.cs        # Public Node-ID range helpers
 │       └── Exceptions/             # EdsParseException, EdsWriteException, DcfWriteException
 ├── tests/                          # Unit and integration tests
 ├── examples/

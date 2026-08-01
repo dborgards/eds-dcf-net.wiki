@@ -91,17 +91,22 @@ Use the extension methods for a clean, type-safe API:
 using EdsDcfNet.Extensions;
 
 var dcf = CanOpenFile.Dcf.ReadFile("device.dcf");
+var od = dcf.ObjectDictionary;
 
-// Set a VAR object value — returns true if object exists
-bool ok = dcf.ObjectDictionary.SetParameterValue(0x1017, "1000");
+// String access — exact textual control; falls back to DefaultValue when reading
+bool ok = od.SetParameterValue(0x1017, "1000");
+bool ok2 = od.SetParameterValue(0x1800, subIndex: 0x02, "255");
+string? value = od.GetParameterValue(0x1017);
+string? subValue = od.GetParameterValue(0x1800, subIndex: 0x02);
 
-// Set a sub-object value
-bool ok2 = dcf.ObjectDictionary.SetParameterValue(0x1800, subIndex: 0x02, "255");
-
-// Read a value
-string? value = dcf.ObjectDictionary.GetParameterValue(0x1017);
-string? subValue = dcf.ObjectDictionary.GetParameterValue(0x1800, subIndex: 0x02);
+// Typed access (v1.11.0) — converts according to each entry's DataType
+ushort heartbeat = od.GetParameterValue<ushort>(0x1017);
+od.SetParameterValue(0x1017, (object)(ushort)500);
+uint mapping = od.GetParameterValue<uint>(0x1A00, 0x01);
+od.SetParameterValue(0x1A00, 0x01, (object)0x60000108U);
 ```
+
+See [[Object Dictionary|Object-Dictionary#typed-value-access-v1110]] for data-type mapping, `$NODEID` evaluation, and exception behavior.
 
 ---
 
@@ -129,9 +134,9 @@ using EdsDcfNet.Extensions;
 // Read
 var dcf = CanOpenFile.Dcf.ReadFile("original.dcf");
 
-// Modify
-dcf.ObjectDictionary.SetParameterValue(0x1017, "500");          // Heartbeat: 500 ms
-dcf.ObjectDictionary.SetParameterValue(0x1018, 0x01, "0x1234"); // Vendor ID
+// Modify (typed or string — both write ParameterValue)
+dcf.ObjectDictionary.SetParameterValue(0x1017, (object)(ushort)500); // Heartbeat: 500 ms
+dcf.ObjectDictionary.SetParameterValue(0x1018, 0x01, (object)0x1234U); // Vendor ID
 dcf.DeviceCommissioning.NodeName = "UpdatedName";
 
 // Write back
