@@ -23,12 +23,14 @@
 ### Data Model
 - [[Object Dictionary|Object-Dictionary]]
 - [[Typed OD Values|Object-Dictionary#typed-value-access-v1110]]
+- [[Data-Type Metadata|API-Reference#data-type-metadata-canopendatatype-v1130]]
 
 ---
 
 ### Reference
 - [[API Reference|API-Reference]]
 - [[Error Handling|Error-Handling]]
+- [[Parse Diagnostics|Error-Handling#parse-diagnostics-v1130]]
 - [[Glossary|Glossary]]
 
 ---

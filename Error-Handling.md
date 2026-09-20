@@ -30,12 +30,14 @@ catch (EdsParseException ex)
 | `Message` | `string` | Human-readable error description |
 | `SectionName` | `string?` | INI section where the error occurred |
 | `LineNumber` | `int?` | Line number in the file (when available) |
+| `Code` | `string?` | Stable machine-readable identifier (v1.13.0) — same value a lenient `Read*WithDiagnostics` call reports in `ParseDiagnostic.Code` |
 
 **When thrown:**
 - A mandatory section (e.g., `[DeviceInfo]`) is missing
 - A required field within a section cannot be parsed
 - A `$NODEID` formula results in overflow or underflow
 - A value is in an unexpected format that cannot be converted
+- (With `CanOpenFileOptions.StrictParsing = true`) any token the lenient parser would silently coerce — the exception's `Code` identifies the condition (see [[#parse-diagnostics-v1130|Parse Diagnostics]])
 
 ---
 
@@ -205,7 +207,68 @@ AccessType = "ro"     → ReadOnly      ✓ normal
 AccessType = "xyz"    → ReadOnly      ✓ tolerant fallback (no exception)
 ```
 
-This is a deliberate trade-off to maximize interoperability with non-compliant manufacturer EDS files.
+This is a deliberate trade-off to maximize interoperability with non-compliant manufacturer EDS files. You have two opt-in alternatives (v1.12.0+):
+
+- **Strict parsing** — `new CanOpenFileOptions { StrictParsing = true }` makes unknown `AccessType` tokens (and other silent coercions) throw an `EdsParseException` instead.
+- **Parse diagnostics** — `Read*WithDiagnostics` keeps the tolerant fallback but reports it as a `ParseDiagnostic` with code `UNKNOWN_ACCESS_TYPE_TOKEN`.
+
+### Strict Parsing (v1.12.0)
+
+By default EdsDcfNet coerces malformed tokens to defaults (last duplicate INI key wins, unknown booleans → `false`, unknown access types → `ro`, unknown XDD baud rates → ignored, …). Set `CanOpenFileOptions.StrictParsing = true` on any `CanOpenFile` format entry point read so these coercions fail fast with an `EdsParseException` instead:
+
+```csharp
+var eds = CanOpenFile.Eds.ReadFile(
+    "device.eds",
+    new CanOpenFileOptions { StrictParsing = true });
+```
+
+Strict parsing applies to reads through the `CanOpenFile` entry points (including legacy facade overloads that accept options). Direct `*Reader` APIs stay lenient — there is no public way to enable strict parsing on them.
+
+Full coverage list: duplicate keys within an INI section, unknown boolean / present-flag / access-type tokens (INI and XDD/XML variants), XDD/XDC baud-rate strings, EDS/DCF `FileVersion` / `FileRevision` and XDD/XDC `fileVersion` tooling forms, missing XDD/XDC `index` / `objectType`, malformed XDD/DummyUsage keys, and malformed XDD/XDC unsigned numeric attributes.
+
+---
+
+## Parse Diagnostics (v1.13.0)
+
+Between *lenient* (silently coerce) and *strict* (throw on the first deviation) there is a third path: the `Read*WithDiagnostics` methods on the format entry points return the parsed model **and** report every repair as a `ParseDiagnostic` — for import UIs and device-file validators that need to answer "what did the parser silently fix?" without giving up the model.
+
+```csharp
+using EdsDcfNet.Diagnostics;
+
+var result = CanOpenFile.Eds.ReadFileWithDiagnostics("device.eds");
+
+foreach (var diagnostic in result.Diagnostics)
+    Console.WriteLine(diagnostic);   // [Warning] INI_DUPLICATE_KEY at FileInfo.FileName:42: ...
+
+var model = result.Model;            // fully parsed, coercions applied
+```
+
+Each `ParseDiagnostic` carries:
+
+| Property | Description |
+|----------|-------------|
+| `Code` | Stable machine-readable identifier (`ParseDiagnosticCodes`, e.g. `INI_DUPLICATE_KEY`, `XDD_MISSING_INDEX`). In strict mode the same condition throws an `EdsParseException` whose `Code` carries the same value. |
+| `Severity` | `Info` / `Warning` / `Error` (`ParseSeverity`) |
+| `Message` | Human-readable description of the deviation |
+| `Path` | Section/key for INI formats, XPath-like location for XML formats (empty when the reporting site has no location context) |
+| `Line` | Source line number when known (INI formats) |
+| `RawValue` | The offending raw input value, when applicable |
+| `CoercedTo` | The value lenient mode substituted, when a value was substituted |
+
+`CanOpenReadResult<TModel>` bundles the outcome: `Model`, `Diagnostics` (empty when the input was clean), and `HasDiagnostics`.
+
+Available on all format entry points:
+
+```csharp
+CanOpenReadResult<ElectronicDataSheet>     Eds.ReadFileWithDiagnostics(path, options?)
+Task<CanOpenReadResult<ElectronicDataSheet>> Eds.ReadFileWithDiagnosticsAsync(path, options?, ct)
+CanOpenReadResult<ElectronicDataSheet>     Eds.ReadStringWithDiagnostics(content, options?)
+CanOpenReadResult<ElectronicDataSheet>     Eds.ReadStreamWithDiagnostics(stream, options?)
+Task<CanOpenReadResult<ElectronicDataSheet>> Eds.ReadStreamWithDiagnosticsAsync(stream, options?, ct)
+// Same four shapes on Dcf, Cpj, Xdd, Xdc with their model types.
+```
+
+Diagnostics are collected through an `AsyncLocal` sink scoped to the call, so concurrent reads do not interfere. Direct `*Reader` APIs stay lenient and silent — collection happens only through the `CanOpenFile` entry points.
 
 ### Unknown Sections
 
@@ -313,6 +376,10 @@ catch (EdsParseException ex)
     if (ex.LineNumber.HasValue)
         sb.Append($" at line {ex.LineNumber}");
     sb.Append($": {ex.Message}");
+
+    // Stable machine-readable condition code (v1.13.0) — e.g. "UNKNOWN_BOOLEAN_TOKEN"
+    if (ex.Code != null)
+        sb.Append($" [{ex.Code}]");
 
     Console.Error.WriteLine(sb.ToString());
     // Example: "EDS parse error in section [DeviceInfo] at line 42: Invalid VendorNumber format"

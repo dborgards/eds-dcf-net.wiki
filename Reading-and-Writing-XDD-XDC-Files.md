@@ -72,6 +72,8 @@ CanOpenFile.Xdc.WriteFile(xdc, "configured_output.xdc");
 string xdcContent = CanOpenFile.Xdc.WriteToString(xdc);
 ```
 
+> **XDC commissioning semantics (v1.12.0):** the XDC writer only emits the `deviceCommissioning` element when commissioning data is actually present. An *omitted* (all-default/empty) `DeviceCommissioning` is not written at all, and DCF-only keys (`NodeRefd`, `NetRefd`) are intentionally excluded from XDC output per CiA 311. Non-omitted commissioning with a `NodeId` outside 1–127 fails during serialization.
+
 ---
 
 ## ApplicationProcess (CiA 311 §6.4.5)

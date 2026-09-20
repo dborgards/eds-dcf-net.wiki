@@ -123,6 +123,8 @@ Console.WriteLine(dcfContent);
 
 **Output encoding:** UTF-8 without BOM. This is ASCII-compatible for standard content and preserves Unicode characters in vendor names and descriptions.
 
+> **Node ID validation (v1.12.0):** writing a DCF whose commissioning section carries a `NodeId` outside the valid range 1–127 is rejected. Use `CanOpenWriteOptions.Validated` to catch commissioning and OD consistency problems before output.
+
 ---
 
 ## Full Round-Trip Example

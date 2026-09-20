@@ -2,7 +2,7 @@
 
 **EdsDcfNet** is a comprehensive, zero-dependency C# .NET library for reading and writing CANopen device description files according to **CiA DS 306 v1.4** and **CiA 311**.
 
-> Wiki documentation aligned with **v1.11.0** (August 2026).
+> Wiki documentation aligned with **v1.13.0** (September 2026).
 
 [![NuGet Version](https://img.shields.io/nuget/v/EdsDcfNet)](https://www.nuget.org/packages/EdsDcfNet)
 [![Build Status](https://github.com/dborgards/eds-dcf-net/actions/workflows/build.yml/badge.svg)](https://github.com/dborgards/eds-dcf-net/actions/workflows/build.yml)
@@ -24,14 +24,15 @@ CANopen is a communication protocol for industrial automation systems. Every CAN
 
 EdsDcfNet lets you read, write, create, and convert all five file formats from C# with a simple, intuitive API. The Object Dictionary is a first-class, editable model — not limited to file conversion.
 
-### What's New in v1.11.0
+### What's New in v1.13.0
 
-- **Typed OD value access** — `GetParameterValueAsObject`, `GetParameterValue<T>`, and typed `SetParameterValue` convert values according to each entry's CANopen `DataType`
-- **`$NODEID` evaluation** — optional `nodeId` on typed getters resolves formulas such as `$NODEID+0x200`
-- **Finite REAL32/REAL64** — `NaN` and non-finite values are rejected instead of being written as `Infinity`
-- **String overloads unchanged** — keep exact textual control when you need it
+- **Parse diagnostics channel** — `Read*WithDiagnostics` methods return the parsed model *and* every lenient-mode repair as a `ParseDiagnostic` (stable machine-readable codes, severity, path, line, raw vs. coerced value). Ideal for import UIs and device-file validators. See [[Error Handling|Error-Handling#parse-diagnostics-v1130]].
+- **`CanOpenDataType` metadata API** — CiA 301 data-type index constants plus `TryGetBitLength`, `IsSigned` / `IsUnsigned`, `IsStandardType`, and `GetName`; `CanOpenObjectType` object-type constants are now public too. See [[API Reference|API-Reference#data-type-metadata-canopendatatype]].
+- **Strong-named assembly** — `EdsDcfNet.dll` is strong-named as of 1.13.0. .NET (Core) 5+ consumers: no change. .NET Framework consumers: rebuild against 1.13.0 (no source changes required).
+- **Thread-safety contract** — format entry points are safe for concurrent use; models remain mutable and per-thread. See [[API Reference|API-Reference#thread-safety]].
+- `EdsParseException` now carries a stable, machine-readable `Code` matching the diagnostic codes.
 
-Earlier highlights (v1.9–v1.10): format entry points (`CanOpenFile.Eds` / `.Dcf` / …), write validation, async `ValidateAsync` / `EnsureValidAsync`, and public `CanOpenNodeId` helpers. See [[Object Dictionary|Object-Dictionary]] and [[Migration Guide|Migration-Guide]].
+Earlier highlights: **v1.12.0** introduced opt-in `CanOpenFileOptions.StrictParsing` (lenient coercions fail fast with `EdsParseException`), CompactSubObj expansion into individual sub-objects, and `SubNumber` emission/validation. **v1.11.0** added typed OD value access and `$NODEID` evaluation on typed getters. See [[Object Dictionary|Object-Dictionary]], [[Migration Guide|Migration-Guide]], and the [CHANGELOG](https://github.com/dborgards/eds-dcf-net/blob/main/CHANGELOG.md).
 
 ---
 
@@ -49,6 +50,10 @@ Earlier highlights (v1.9–v1.10): format entry points (`CanOpenFile.Eds` / `.Dc
 | Stream & Async I/O | Read/write from streams with sync and async overloads |
 | Type-Safe Models | Fully typed models for all CANopen objects |
 | Typed OD Values | Read/write OD entries as .NET types via `DataType` conversion |
+| Parse Diagnostics (v1.13) | Report every lenient-mode repair via `Read*WithDiagnostics` |
+| Strict Parsing (v1.12) | Opt-in `StrictParsing` fails fast on malformed tokens instead of coercing |
+| Data-Type Metadata (v1.13) | CiA 301 bit lengths, signedness, and names via `CanOpenDataType` |
+| Strong-Named Assembly (v1.13) | `EdsDcfNet.dll` carries a strong name since 1.13.0 |
 | Typed ApplicationProcess | Full programmatic access to CiA 311 §6.4.5 parameters |
 | Modular Devices | Bus couplers with pluggable I/O modules |
 | Zero Dependencies | No external NuGet packages required |
@@ -75,11 +80,13 @@ Earlier highlights (v1.9–v1.10): format entry points (`CanOpenFile.Eds` / `.Dc
 ### Object Dictionary
 - [[Object Dictionary Access|Object-Dictionary]]
 - [[Typed Value Access|Object-Dictionary#typed-value-access-v1110]]
+- [[Data-Type Metadata|API-Reference#data-type-metadata-canopendatatype-v1130]]
 - [[Extension Methods|Object-Dictionary#extension-methods]]
 
 ### Reference
 - [[API Reference|API-Reference]]
 - [[Error Handling|Error-Handling]]
+- [[Parse Diagnostics|Error-Handling#parse-diagnostics-v1130]]
 - [[Glossary|Glossary]]
 
 ### Development

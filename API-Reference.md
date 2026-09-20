@@ -1,6 +1,6 @@
 # API Reference
 
-The public API surface of EdsDcfNet (v1.11.0). All file operations are available through format-specific entry points on the static `CanOpenFile` class, plus typed and string extension methods on `ObjectDictionary`.
+The public API surface of EdsDcfNet (v1.13.0). All file operations are available through format-specific entry points on the static `CanOpenFile` class, plus typed and string extension methods on `ObjectDictionary`.
 
 ---
 
@@ -45,6 +45,18 @@ Task<TModel> ReadStreamAsync(Stream stream, CanOpenFileOptions? options = null, 
 | `ReadStreamAsync` | Asynchronous stream read; **does not dispose** the stream |
 
 **Throws:** `EdsParseException` on parse errors, `IOException` on file access errors
+
+### Read Methods with Parse Diagnostics (v1.13.0)
+
+```csharp
+CanOpenReadResult<TModel> ReadFileWithDiagnostics(string filePath, CanOpenFileOptions? options = null)
+Task<CanOpenReadResult<TModel>> ReadFileWithDiagnosticsAsync(string filePath, CanOpenFileOptions? options = null, CancellationToken cancellationToken = default)
+CanOpenReadResult<TModel> ReadStringWithDiagnostics(string content, CanOpenFileOptions? options = null)
+CanOpenReadResult<TModel> ReadStreamWithDiagnostics(Stream stream, CanOpenFileOptions? options = null)
+Task<CanOpenReadResult<TModel>> ReadStreamWithDiagnosticsAsync(Stream stream, CanOpenFileOptions? options = null, CancellationToken cancellationToken = default)
+```
+
+Same lenient parsing as the plain read methods, but every silent repair is reported as a `ParseDiagnostic` alongside the model. See [[Error Handling|Error-Handling#parse-diagnostics-v1130]].
 
 **Input size limit:** All read methods apply a default limit of **10 MB** (`CanOpenFileOptions.Default`). Override with `CanOpenFileOptions`:
 
@@ -166,14 +178,25 @@ foreach (var issue in issues)
 
 ### `CanOpenFileOptions`
 
-Shared read options for all format entry points.
+Shared read options for all format entry points. The type is immutable (`init`-only) and a single instance can be reused across threads.
 
 | Property | Default | Description |
 |----------|---------|-------------|
 | `MaxInputSize` | 10 MiB | Maximum input size (file bytes or decoded character count) |
+| `StrictParsing` | `false` | When `true`, silent lenient-mode coercions throw `EdsParseException` instead (v1.12.0). Coverage: duplicate INI keys, unknown boolean / present-flag / access-type tokens, XDD/XDC baud-rate strings, `FileVersion` / `FileRevision` tooling forms, missing XDD/XDC `index` / `objectType`, malformed DummyUsage keys and unsigned numeric attributes. |
 
 ```csharp
 public static CanOpenFileOptions Default { get; }
+```
+
+```csharp
+// Lenient read (default)
+var eds = CanOpenFile.Eds.ReadFile("device.eds");
+
+// Strict read — fail fast on malformed tokens
+var edsStrict = CanOpenFile.Eds.ReadFile(
+    "device.eds",
+    new CanOpenFileOptions { StrictParsing = true });
 ```
 
 ### `CanOpenWriteOptions`
@@ -188,6 +211,23 @@ Optional write behavior for format entry point write methods.
 public static CanOpenWriteOptions Default { get; }      // validation disabled
 public static CanOpenWriteOptions Validated { get; }    // validation enabled
 ```
+
+---
+
+## Parse Diagnostics Types (v1.13.0)
+
+```csharp
+using EdsDcfNet.Diagnostics;
+```
+
+| Type | Description |
+|------|-------------|
+| `CanOpenReadResult<TModel>` | Result of a `Read*WithDiagnostics` call: `Model`, `Diagnostics` (`IReadOnlyList<ParseDiagnostic>`), `HasDiagnostics` |
+| `ParseDiagnostic` | One lenient-mode repair: `Severity`, `Code`, `Path`, `Message`, `Line`, `RawValue`, `CoercedTo` |
+| `ParseSeverity` | `Info` / `Warning` / `Error` |
+| `ParseDiagnosticCodes` | Stable string constants for every reported condition, e.g. `IniDuplicateKey` (`"INI_DUPLICATE_KEY"`), `UnknownBooleanToken`, `UnknownAccessTypeToken`, `XddMissingIndex`, `XddMissingObjectType`, `XddUnknownBaudRate`, `XddInvalidNumericAttribute` |
+
+`ParseDiagnostic.ToString()` renders a single line, e.g. `[Warning] INI_DUPLICATE_KEY at FileInfo.FileName:42: …`. The same condition that reports a diagnostic in lenient mode throws an `EdsParseException` with the same `Code` under `StrictParsing`.
 
 ---
 
@@ -415,11 +455,60 @@ Public Node-ID range constants and helper (CiA 306: 1..127). Validation messages
 
 ---
 
+## Data-Type Metadata (`CanOpenDataType`, v1.13.0)
+
+`CanOpenDataType` exposes CiA 301 (§7.4.7) data-type index constants and lookup helpers for the raw `ushort` values stored in `CanOpenObject.DataType` / `CanOpenSubObject.DataType`:
+
+```csharp
+using EdsDcfNet;
+
+CanOpenDataType.Unsigned32   // 0x0007 — full constant set for all standard types
+CanOpenDataType.Boolean      // 0x0001
+// … INTEGER8…INTEGER64, UNSIGNED8…UNSIGNED64, REAL32, REAL64,
+//   VISIBLE_STRING, OCTET_STRING, UNICODE_STRING,
+//   TIME_OF_DAY, TIME_DIFFERENCE, DOMAIN, INTEGER24/40/48/56, UNSIGNED24/40/48/56
+
+ushort dataType = od.GetObject(0x1000)?.DataType ?? 0; // Device Type: UNSIGNED32
+
+CanOpenDataType.IsStandardType(dataType);  // true
+CanOpenDataType.TryGetBitLength(dataType); // 32; null for variable-length types
+CanOpenDataType.IsSigned(dataType);        // false
+CanOpenDataType.IsUnsigned(dataType);      // true
+CanOpenDataType.GetName(dataType);         // "UNSIGNED32", or null when unknown
+```
+
+`TryGetBitLength` is the single source of truth for fixed bit widths and backs `CanOpenValueConverter`'s conversion widths, so consumers get the same answer the library uses internally. It returns `null` for variable-length types (`VISIBLE_STRING`, `OCTET_STRING`, `UNICODE_STRING`, `DOMAIN`), reserved codes, and manufacturer-specific or unknown types (`0x0040` and above) — do not assume a fixed width when the result is `null`.
+
+### `CanOpenObjectType` Constants (v1.13.0)
+
+The CiA 306 object-type codes are public constants so consumers can compare `CanOpenObject.ObjectType` values without re-implementing the table:
+
+```csharp
+CanOpenObjectType.Null      // 0x00
+CanOpenObjectType.Domain    // 0x02
+CanOpenObjectType.DefType   // 0x05
+CanOpenObjectType.DefStruct // 0x06
+CanOpenObjectType.Var       // 0x07
+CanOpenObjectType.Array     // 0x08
+CanOpenObjectType.Record    // 0x09
+```
+
+---
+
+## Thread Safety
+
+- **Entry points are safe for concurrent use.** `CanOpenFile.Eds` / `.Dcf` / `.Cpj` / `.Xdd` / `.Xdc` and their `Read*` / `Write*` / `Validate` operations may be called from multiple threads or async flows simultaneously. The operation objects are stateless singletons whose delegates construct a fresh reader/writer per call, and `StrictParsing` / diagnostics state is scoped per call via `AsyncLocal`.
+- **Models are not thread-safe.** `ElectronicDataSheet`, `DeviceConfigurationFile`, `NodelistProject`, `ObjectDictionary`, etc. are plain mutable objects. Do not mutate a model while it is being written, validated, or converted; give each thread its own model instance.
+- **Caller-owned streams and files are not synchronized.** Concurrent calls must each use their own stream and target distinct paths — sharing one stream races its position, and concurrent writes to the same path can throw a sharing `IOException`.
+- **Options may be shared.** `CanOpenFileOptions` and `CanOpenWriteOptions` are immutable (`init`-only) and can be reused across threads.
+
+---
+
 ## Exceptions
 
 | Exception | Namespace | Description |
 |-----------|-----------|-------------|
-| `EdsParseException` | `EdsDcfNet.Exceptions` | Parse error with optional `LineNumber` and `SectionName` |
+| `EdsParseException` | `EdsDcfNet.Exceptions` | Parse error with optional `LineNumber`, `SectionName`, and stable `Code` (v1.13.0) |
 | `EdsWriteException` | `EdsDcfNet.Exceptions` | EDS write error with optional `SectionName` |
 | `DcfWriteException` | `EdsDcfNet.Exceptions` | DCF write error with optional `SectionName` |
 | `CpjWriteException` | `EdsDcfNet.Exceptions` | CPJ write error with optional `SectionName` |

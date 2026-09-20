@@ -50,7 +50,7 @@ ObjectDictionary
 | `ReadWriteOutput` | `rww` | Read/write, process output |
 | `Constant` | `const` | Constant, not modifiable |
 
-> **Note:** Parsing of unknown or invalid `AccessType` values is intentionally tolerant and falls back to `ReadOnly` to maximize interoperability with non-compliant files.
+> **Note:** Parsing of unknown or invalid `AccessType` values is intentionally tolerant and falls back to `ReadOnly` to maximize interoperability with non-compliant files. With `CanOpenFileOptions.StrictParsing = true` (v1.12.0) unknown tokens throw an `EdsParseException`; `Read*WithDiagnostics` (v1.13.0) reports them as `UNKNOWN_ACCESS_TYPE_TOKEN` diagnostics. See [[Error Handling|Error-Handling#error-tolerance-strategy]].
 
 ---
 
@@ -215,6 +215,24 @@ Empty or whitespace-only configured values fall through to the default (except V
 | `0x000F` | DOMAIN — payload is referenced via `UploadFile` / `DownloadFile`, not an inline value |
 
 Integer literals may use decimal, hexadecimal (`0x…`), or octal notation. OCTET_STRING accepts hex with optional spaces/dashes (e.g. `01 02-fe`).
+
+### Data-Type Metadata (v1.13.0)
+
+Instead of comparing raw `ushort` codes, use the `CanOpenDataType` helpers — the same single source of truth the typed converters use internally:
+
+```csharp
+using EdsDcfNet;
+
+ushort dataType = od.GetObject(0x1000)?.DataType ?? 0;
+
+CanOpenDataType.IsStandardType(dataType);  // is it a CiA 301 standard type?
+CanOpenDataType.TryGetBitLength(dataType); // fixed bit width, or null for variable-length types
+CanOpenDataType.IsSigned(dataType);        // false
+CanOpenDataType.IsUnsigned(dataType);      // true
+CanOpenDataType.GetName(dataType);         // "UNSIGNED32", or null when unknown
+```
+
+`TryGetBitLength` returns `null` for variable-length types (`VISIBLE_STRING`, `OCTET_STRING`, `UNICODE_STRING`, `DOMAIN`), reserved codes, and manufacturer-specific or unknown types (`0x0040`+). The full constant set (`CanOpenDataType.Unsigned32`, `.Boolean`, …) is listed in [[API Reference|API-Reference#data-type-metadata-canopendatatype-v1130]].
 
 ### `$NODEID` Formulas
 

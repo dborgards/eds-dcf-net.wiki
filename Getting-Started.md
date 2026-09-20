@@ -33,6 +33,8 @@ Install-Package EdsDcfNet
 | **Consuming the NuGet package** | Any .NET Standard 2.0 compatible runtime:<br>• .NET Framework 4.6.1 or higher<br>• .NET Core 2.0 or higher<br>• .NET 5, 6, 7, 8, 9, 10<br>• Unity, Xamarin, Mono |
 | **Building from source** | .NET SDK 10.0+, C# 13.0 |
 
+> **Strong naming (v1.13.0):** `EdsDcfNet.dll` is strong-named as of 1.13.0. The key is committed and public — it provides assembly identity only, not authenticity. On .NET (Core) 5+ nothing changes; .NET Framework consumers that referenced the previously unsigned assembly must **rebuild** against 1.13.0 (no source changes required).
+
 EdsDcfNet has **zero external dependencies** — installing the package is all you need.
 
 New code should use the **format entry points** on `CanOpenFile` (`Eds`, `Dcf`, `Cpj`, `Xdd`, `Xdc`) instead of the legacy `Read*` / `Write*` facade methods. See [[Migration Guide|Migration-Guide]] if you are upgrading existing code.
@@ -259,6 +261,28 @@ var xdd = CanOpenFile.Xdd.ReadFile(
 
 ---
 
+## Strict Parsing and Parse Diagnostics
+
+Reads are **lenient by default**: malformed tokens (unknown boolean or access-type values, duplicate INI keys, unknown XDD baud rates, …) are silently coerced to defaults so real-world manufacturer files keep loading.
+
+Two opt-in alternatives exist for tooling that needs more control:
+
+```csharp
+// 1. Strict parsing (v1.12.0) — malformed tokens throw EdsParseException
+var edsStrict = CanOpenFile.Eds.ReadFile(
+    "device.eds",
+    new CanOpenFileOptions { StrictParsing = true });
+
+// 2. Parse diagnostics (v1.13.0) — keep the model, report every repair
+var result = CanOpenFile.Eds.ReadFileWithDiagnostics("device.eds");
+foreach (var d in result.Diagnostics)
+    Console.WriteLine(d);   // [Warning] UNKNOWN_ACCESS_TYPE_TOKEN at 1800sub1.AccessType: …
+```
+
+Details: [[Error Handling|Error-Handling#parse-diagnostics-v1130]].
+
+---
+
 ## Working with Strings (No File System)
 
 All read/write operations are available in string form — useful for testing, in-memory processing, or environments without a file system:
@@ -289,4 +313,5 @@ string cpjContent = CanOpenFile.Cpj.WriteToString(project);
 - [[Working with CPJ Files|Working-with-CPJ-Files]] — network topology
 - [[Object Dictionary|Object-Dictionary]] — access and modify OD entries
 - [[EDS to DCF Conversion|EDS-to-DCF-Conversion]] — conversion options
+- [[Error Handling|Error-Handling]] — exceptions, strict parsing, parse diagnostics
 - [[API Reference|API-Reference]] — complete method list

@@ -56,8 +56,11 @@ A compact representation of sub-objects where not every sub-object needs to be d
 **CPJ (Nodelist Project)**
 A CiA 306-3 file format (INI-based, same syntax as EDS/DCF) describing the complete network topology of a CANopen system: all nodes, their node IDs, and their associated DCF files.
 
+**`CanOpenDataType`**
+Static helper class (v1.13.0) exposing the CiA 301 (§7.4.7) data-type index constants (`Boolean`, `Unsigned32`, …) and lookup helpers for the raw `ushort` codes stored in `CanOpenObject.DataType`: `IsStandardType`, `TryGetBitLength`, `IsSigned`, `IsUnsigned`, `GetName`. See [[API Reference|API-Reference#data-type-metadata-canopendatatype-v1130]].
+
 **`CanOpenFileOptions`**
-Shared read options for format entry points. Currently exposes `MaxInputSize` (default 10 MiB) to limit parser input and reduce denial-of-service risk from unexpectedly large payloads.
+Shared read options for format entry points. Exposes `MaxInputSize` (default 10 MiB) to limit parser input and reduce denial-of-service risk from unexpectedly large payloads, and `StrictParsing` (v1.12.0, default off) to fail fast with `EdsParseException` on tokens the lenient parser would silently coerce.
 
 **`CanOpenWriteOptions`**
 Optional write behavior for format entry point write methods. Set `ValidateBeforeWrite = true` (via `CanOpenWriteOptions.Validated`) to run model validation and throw `ModelValidationException` before serializing.
@@ -151,6 +154,9 @@ The type of an OD entry: VAR (0x07), ARRAY (0x08), RECORD (0x09), or others (NUL
 
 ## P
 
+**Parse Diagnostics**
+Lenient-mode repairs reported by the `Read*WithDiagnostics` methods (v1.13.0). Each `ParseDiagnostic` carries a stable `Code` (`ParseDiagnosticCodes`), `Severity`, `Path`, `Line`, the offending `RawValue`, and the `CoercedTo` substitute. The same condition throws an `EdsParseException` with the same code under `StrictParsing`. See [[Error Handling|Error-Handling#parse-diagnostics-v1130]].
+
 **PDO (Process Data Object)**
 A CANopen message type for real-time exchange of process data (e.g., I/O values). PDOs are pre-configured for fast, producer-consumer style communication.
 
@@ -185,6 +191,12 @@ A technology that links the debugger directly to source code on GitHub, enabling
 
 **SRDO (Safety-Relevant Data Object)**
 A safety-relevant data object per EN 50325-5 (CANopen Safety), used in safety-critical applications.
+
+**StrictParsing**
+Opt-in read option on `CanOpenFileOptions` (v1.12.0). When `true`, silent lenient-mode coercions (duplicate INI keys, unknown boolean/access-type/baud-rate tokens, malformed version and numeric attributes) throw an `EdsParseException` instead of mapping to defaults. Default remains lenient.
+
+**Strong Naming**
+Signing an assembly with a public/private key pair to give it a unique identity. `EdsDcfNet.dll` is strong-named as of v1.13.0; the key is committed and public (identity only, not authenticity). .NET Framework consumers must rebuild against 1.13.0.
 
 ---
 

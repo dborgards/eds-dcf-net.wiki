@@ -4,6 +4,22 @@ This page helps you migrate from legacy `CanOpenFile` facade methods to the cano
 
 ---
 
+## Upgrading to Newer Versions
+
+No code changes are required when upgrading from v1.9.x → v1.13.0 — all additions are additive. Highlights you can adopt:
+
+| Version | What was added |
+|---------|----------------|
+| **v1.11.0** | Typed OD value access (`GetParameterValue<T>`, `GetParameterValueAsObject`, typed `SetParameterValue`) with optional `$NODEID` evaluation |
+| **v1.12.0** | Opt-in `CanOpenFileOptions.StrictParsing`; CompactSubObj expansion into individual sub-objects; `SubNumber` emission/validation; decimal `FileVersion` parsing (`010` → `10`); XDC commissioning omission semantics |
+| **v1.13.0** | `Read*WithDiagnostics` parse-diagnostics channel; `CanOpenDataType` / `CanOpenObjectType` metadata constants; strong-named assembly; `EdsParseException.Code` |
+
+> **Strong naming (v1.13.0):** if you consume EdsDcfNet on **.NET Framework** and upgrade to 1.13.0 or later, **rebuild** your project against the new package — the assembly identity changed from unsigned to strong-named. No source changes are required. On .NET (Core) 5+ nothing changes.
+
+See the [CHANGELOG](https://github.com/dborgards/eds-dcf-net/blob/main/CHANGELOG.md) for the full release notes.
+
+---
+
 ## Why Migrate?
 
 Starting with v1.9.0, the recommended API uses format-specific entry points on `CanOpenFile`:

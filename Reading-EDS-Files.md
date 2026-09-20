@@ -185,10 +185,13 @@ foreach (var module in eds.SupportedModules)
 | **Number formats** | Decimal (`42`), hexadecimal (`0x1A00`), octal (`0177`) all supported |
 | **$NODEID formulas** | Stored as-is in EDS; evaluated during `ConvertToDcf` |
 | **Unknown sections** | Preserved in `AdditionalSections` — no data loss |
+| **CompactSubObj** | Compact sub-object definitions are expanded into individual sub-objects synthesized from the parent template (v1.12.0) |
 | **FileInfo section** | Optional — if missing, `FileInfo` properties have default values |
+| **FileVersion / FileRevision** | Parsed as decimal like XDD — zero-padded values such as `010` parse as `10` (v1.12.0) |
 | **DeviceInfo section** | Mandatory — missing section throws `EdsParseException` |
 | **Case sensitivity** | Section and key lookups are case-insensitive |
 | **Encoding** | UTF-8 (ASCII-compatible for standard content) |
+| **Malformed tokens** | Lenient by default (see [[Error Handling|Error-Handling#error-tolerance-strategy]]); opt into `StrictParsing` or use `Read*WithDiagnostics` (v1.12.0 / v1.13.0) |
 
 ---
 

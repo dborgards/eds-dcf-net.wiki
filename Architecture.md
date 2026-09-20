@@ -46,6 +46,9 @@ EdsDcfNet (NuGet Package)
 ├── Extensions/
 │   └── ObjectDictionaryExtensions — Lookup, string + typed OD value access, PDO helpers
 │
+├── Diagnostics/
+│   └── ParseDiagnostic + AsyncLocal sink — parse-diagnostics channel for Read*WithDiagnostics (v1.13.0)
+│
 └── Exceptions/
     ├── EdsParseException
     ├── EdsWriteException / DcfWriteException / CpjWriteException
@@ -258,6 +261,9 @@ eds-dcf-net/
 │       ├── Utilities/              # ValueConverter, CanOpenValueConverter
 │       ├── Extensions/             # ObjectDictionaryExtensions (incl. typed OD access)
 │       ├── CanOpenNodeId.cs        # Public Node-ID range helpers
+│       ├── CanOpenDataType.cs      # CiA 301 data-type constants + metadata lookup (v1.13.0)
+│       ├── CanOpenObjectType.cs    # CiA 306 object-type constants (v1.13.0)
+│       ├── Diagnostics/            # Parse diagnostics channel (v1.13.0)
 │       └── Exceptions/             # EdsParseException, EdsWriteException, DcfWriteException
 ├── tests/                          # Unit and integration tests
 ├── examples/
