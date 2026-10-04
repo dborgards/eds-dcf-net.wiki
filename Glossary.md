@@ -20,7 +20,7 @@ An Object Dictionary object type (0x08) containing homogeneous sub-objects (all 
 ## B
 
 **Baudrate / Baud Rate**
-The transmission speed on the CAN bus. Typical values: 10, 20, 50, 125, 250, 500, 800, 1000 kbit/s. In CiA DS 306 terminology, usually expressed in kbit/s.
+The transmission speed on the CAN bus. Typical values: 10, 20, 50, 125, 250, 500, 800, 1000 kbit/s. In CiA DS 306 terminology, usually expressed in kbit/s. XDD/XDC also accept `100 Kbps` (`BaudRates.BaudRate100`) and `auto-baudRate` (`BaudRates.AutoBaudRate`); EDS and DCF have no key for those two (v1.15.0).
 
 **Bus Coupler**
 A modular CANopen device that serves as a carrier for pluggable I/O modules. The bus coupler provides the CANopen interface; the modules provide the I/O points.
@@ -60,17 +60,20 @@ A CiA 306-3 file format (INI-based, same syntax as EDS/DCF) describing the compl
 Static helper class (v1.13.0) exposing the CiA 301 (§7.4.7) data-type index constants (`Boolean`, `Unsigned32`, …) and lookup helpers for the raw `ushort` codes stored in `CanOpenObject.DataType`: `IsStandardType`, `TryGetBitLength`, `IsSigned`, `IsUnsigned`, `GetName`. See [[API Reference|API-Reference#data-type-metadata-canopendatatype-v1130]].
 
 **`CanOpenFileOptions`**
-Shared read options for format entry points. Exposes `MaxInputSize` (default 10 MiB) to limit parser input and reduce denial-of-service risk from unexpectedly large payloads, and `StrictParsing` (v1.12.0, default off) to fail fast with `EdsParseException` on tokens the lenient parser would silently coerce.
+Shared read options for format entry points. Exposes `MaxInputSize` (default 10 MiB) to limit parser input and reduce denial-of-service risk from unexpectedly large payloads, `StrictParsing` (v1.12.0, default off) to fail fast with `EdsParseException` on tokens the lenient parser would silently coerce, and `Encoding` (v1.15.0, default `null`) for byte decoding of every format, with an ISO-8859-1 fallback for INI when unset.
+
+**`CanOpenValidationOptions`**
+Opt-in CiA 306 rule sets for `CanOpenFile.Validate` (v1.14.0 / v1.15.0): `CheckSubNumberCount`, `CheckValueRanges`, `RequireMandatoryEntries`, `CheckObjectListRanges`, `RequireIso646`, `CheckLineLength`, and `CheckObjectListEntries`. `Strict` enables all of them. The default options leave historic validation unchanged.
 
 **`CanOpenWriteOptions`**
-Optional write behavior for format entry point write methods. Set `ValidateBeforeWrite = true` (via `CanOpenWriteOptions.Validated`) to run model validation and throw `ModelValidationException` before serializing.
+Optional write behavior for format entry point write methods. Set `ValidateBeforeWrite = true` (via `CanOpenWriteOptions.Validated`) to run model validation and throw `ModelValidationException` before serializing. `Encoding` (v1.15.0) selects the byte encoding; `NewLine` selects `"\n"` or `"\r\n"` (default `Environment.NewLine`).
 
 ---
 
 ## D
 
 **DCF (Device Configuration File)**
-A configured instance of an EDS file for a specific network node. Extends EDS with concrete `ParameterValue` entries and a `[DeviceCommissioning]` section containing node ID, baud rate, and node name.
+A configured instance of an EDS file for a specific network node. Extends EDS with concrete `ParameterValue` entries and a commissioning section containing node ID, baud rate, and node name. The writer emits `[DeviceComissioning]` (CiA 306-1, one `m`, v1.14.0). The reader also accepts `[DeviceCommissioning]`. The model property is `DeviceCommissioning`.
 
 **DEFSTRUCT**
 An Object Dictionary object type (0x06) defining a structure type (can have sub-objects).
@@ -79,10 +82,10 @@ An Object Dictionary object type (0x06) defining a structure type (can have sub-
 An Object Dictionary object type (0x05) defining a standard or vendor-specific data type.
 
 **DOMAIN**
-An Object Dictionary object type (0x02) for arbitrary-length binary data (e.g., firmware images).
+An Object Dictionary object type (0x02) for arbitrary-length binary data (e.g., firmware images). When the `DataType` or `AccessType` entry is absent, the reader uses data type `0x000F` (`CanOpenDataType.Domain`) and access `rw` (v1.15.0). A malformed non-empty entry is not replaced.
 
 **Dynamic Channels**
-A mechanism per CiA 302-4 for programmable devices that can dynamically extend their Object Dictionary at runtime.
+A mechanism per CiA 302-4 for programmable devices that can dynamically extend their Object Dictionary at runtime. `[DynamicChannels]` maps to `DynamicChannels` / `DynamicChannelSegment`. `PPOffset` is the process-image offset; `PPOffsetAddressDifference` is the optional CiA 306-3 BOOLEAN address difference (v1.15.0). XDD/XDC `dynamicChannel` also carries `maxNumber` (`MaxNumber`) and `bitAlignment` (`BitAlignment`).
 
 ---
 
@@ -99,7 +102,7 @@ The conversion operation on `CanOpenFile.Eds` that creates a `DeviceConfiguratio
 ## I
 
 **INI Format**
-A simple text format with sections (`[SectionName]`) and key-value pairs (`Key=Value`). Comments start with `;`. EDS, DCF, and CPJ files all use this format.
+A simple text format with sections (`[SectionName]`) and key-value pairs (`Key=Value`). Comments start with `;`. EDS, DCF, and CPJ files all use this format. Writers reject characters and separators that would not round-trip (v1.15.0).
 
 ---
 
@@ -129,7 +132,7 @@ Exception thrown when a model fails validation before a write operation. Exposes
 A description of one CANopen network within a CPJ file, including network name, all participating nodes (1–127), and optional base path for EDS/DCF files.
 
 **$NODEID Formula**
-An expression in EDS/DCF files (e.g., `$NODEID+0x180`) evaluated relative to the device's actual node ID. Used to compute node-relative COB-IDs for PDOs and SDOs. EdsDcfNet evaluates these formulas during `Eds.ConvertToDcf` conversion.
+An expression in EDS/DCF files (e.g., `$NODEID+0x180`) evaluated relative to the device's actual node ID. Used to compute node-relative COB-IDs for PDOs and SDOs. EdsDcfNet evaluates these formulas during `Eds.ConvertToDcf` and on typed OD reads when a `nodeId` is passed. Since v1.14.0 several `+` offsets are summed (`$NODEID+0x200+1`). A single `-` offset is an EdsDcfNet extension. Mixed operators and empty terms are rejected.
 
 **Node ID**
 A unique address (1–127) of a CANopen device on the network. Node ID 0 is reserved; node IDs 128–255 are not valid in standard CANopen.
@@ -148,7 +151,7 @@ The package manager for .NET. EdsDcfNet is published as the `EdsDcfNet` NuGet pa
 The central data object directory of every CANopen device. Each entry is addressable by a 16-bit index (0x0000–0xFFFF) and an optional 8-bit sub-index (0x00–0xFF). In EdsDcfNet, OD values can be read and written as strings or as typed .NET values via each entry's CANopen `DataType` (see [[Object Dictionary|Object-Dictionary]]).
 
 **ObjectType**
-The type of an OD entry: VAR (0x07), ARRAY (0x08), RECORD (0x09), or others (NULL, DOMAIN, DEFTYPE, DEFSTRUCT).
+The type of an OD entry: VAR (0x07), ARRAY (0x08), RECORD (0x09), or others (NULL, DOMAIN, DEFTYPE, DEFSTRUCT). An empty `ObjectType` equals VAR (`0x7`, CiA 306-1 Table 7 NOTE 1). `CanOpenObjectType` exposes the codes.
 
 ---
 
@@ -156,6 +159,9 @@ The type of an OD entry: VAR (0x07), ARRAY (0x08), RECORD (0x09), or others (NUL
 
 **Parse Diagnostics**
 Lenient-mode repairs reported by the `Read*WithDiagnostics` methods (v1.13.0). Each `ParseDiagnostic` carries a stable `Code` (`ParseDiagnosticCodes`), `Severity`, `Path`, `Line`, the offending `RawValue`, and the `CoercedTo` substitute. The same condition throws an `EdsParseException` with the same code under `StrictParsing`. See [[Error Handling|Error-Handling#parse-diagnostics-v1130]].
+
+**`PPOffset`**
+Process-image offset of a dynamic-channel segment (`DynamicChannelSegment.PPOffset`, Unsigned32). CiA 306-3 also allows `offset, addressDifference` for BOOLEAN segments; the second value is `PPOffsetAddressDifference` and is not written to XDD/XDC (v1.15.0).
 
 **PDO (Process Data Object)**
 A CANopen message type for real-time exchange of process data (e.g., I/O values). PDOs are pre-configured for fast, producer-consumer style communication.
@@ -173,8 +179,11 @@ A PDO that the device sends (output data).
 **RECORD**
 An Object Dictionary object type (0x09) containing heterogeneous sub-objects (different data types). Sub-index 0 holds the sub-count; sub-indexes 1–N hold the fields.
 
+**`RemainingEntries`**
+An `OrderedStringDictionary` on a known section (`EdsFileInfo`, `DeviceInfo`, `DeviceCommissioning`, `Comments`, `DynamicChannels`, `CanOpenObject`, `CanOpenSubObject`, `NetworkTopology`, and others) holding keys the reader does not map, in file order (v1.15.0). Writers emit them after generated keys. A generated key wins.
+
 **Round-Trip Fidelity**
-The property that a file does not lose any information when read and written back unchanged. EdsDcfNet achieves this by preserving unknown sections in `AdditionalSections`.
+The property that a file does not lose any information when read and written back unchanged. EdsDcfNet preserves unknown sections in `AdditionalSections` and, since v1.15.0, unmapped keys of known sections in `RemainingEntries` / `SectionRemainingEntries`. Additional sections and keys the reader saw are written in that order.
 
 ---
 
@@ -192,8 +201,11 @@ A technology that links the debugger directly to source code on GitHub, enabling
 **SRDO (Safety-Relevant Data Object)**
 A safety-relevant data object per EN 50325-5 (CANopen Safety), used in safety-critical applications.
 
+**`SectionRemainingEntries`**
+On `ElectronicDataSheet` and `DeviceConfigurationFile`, unmapped keys of standard sections that have no model object of their own, keyed by section name (v1.15.0). Numbered object-list entries above `SupportedObjects` stay here. The opt-in check `CanOpenValidationOptions.CheckObjectListEntries` reports them as `INI_OBJECT_LIST_EXTRA_ENTRY`.
+
 **StrictParsing**
-Opt-in read option on `CanOpenFileOptions` (v1.12.0). When `true`, silent lenient-mode coercions (duplicate INI keys, unknown boolean/access-type/baud-rate tokens, malformed version and numeric attributes) throw an `EdsParseException` instead of mapping to defaults. Default remains lenient.
+Opt-in read option on `CanOpenFileOptions` (v1.12.0). When `true`, silent lenient-mode coercions (duplicate INI keys, unknown boolean/access-type/baud-rate tokens, malformed version and numeric attributes, reserved CPJ `NodeXPresent` values, and others) throw an `EdsParseException` instead of mapping to defaults. Default remains lenient. Some conditions are reported in both modes and do not throw, including reserved `ObjFlags` bits and a `SupportedObjects` count that disagrees with its entries (`INI_OBJ_FLAGS_RESERVED_BITS`, `INI_OBJECT_LIST_COUNT_MISMATCH`). XDD/XDC `fileVersion` is never rejected.
 
 **Strong Naming**
 Signing an assembly with a public/private key pair to give it a unique identity. `EdsDcfNet.dll` is strong-named as of v1.13.0; the key is committed and public (identity only, not authenticity). .NET Framework consumers must rebuild against 1.13.0.
@@ -215,8 +227,14 @@ A unique manufacturer identifier assigned by CiA to vendors. Used in the `[Devic
 **XDC (XML Device Configuration)**
 A CiA 311 XML file that is the configured instance of an XDD for a specific network node. Contains an object dictionary with actual parameter values, commissioning data (node ID, baud rate), and an optional `ApplicationProcess` element. The XML equivalent of DCF.
 
+**`uniqueIDRef`**
+CiA 311 attribute on `CANopenObject` / `CANopenSubObject`, stored as `UniqueIdRef` (v1.15.0). The reader fills missing `dataType`, limits, `accessType`, `defaultValue`, and `ParameterName` from the referenced application-process parameter. An attribute present on the object wins. `variableRef` and `templateIDRef` are not followed.
+
+**`WriteException`**
+Abstract base class of `EdsWriteException`, `DcfWriteException`, `CpjWriteException`, `XddWriteException`, and `XdcWriteException`.
+
 **XDD (XML Device Description)**
-A CiA 311 XML file describing a CANopen device's communication capabilities and configurable parameters. The XML equivalent of EDS. May contain an `ApplicationProcess` element (§6.4.5) for application-level parameter description.
+A CiA 311 XML file describing a CANopen device's communication capabilities and configurable parameters. The XML equivalent of EDS. May contain an `ApplicationProcess` element (§6.4.5) for application-level parameter description. `fileVersion` is a free string kept in `EdsFileInfo.FileVersionText` when it is not a plain decimal (v1.15.0).
 
 ---
 

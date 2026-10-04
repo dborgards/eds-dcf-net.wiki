@@ -30,13 +30,14 @@ NodelistProject
 │       ├── NetName          — Network name
 │       ├── NetRefd          — Optional reference (e.g., database ID)
 │       ├── EdsBaseName      — Optional base path for EDS/DCF files
-│       └── Nodes            — Dictionary<byte, NetworkNode> (key = node ID)
-│           └── NetworkNode
-│               ├── NodeId       — Node address (1–127)
-│               ├── Present      — Whether the node is physically present
-│               ├── Name         — Human-readable node name
-│               ├── Refd         — Optional reference
-│               └── DcfFileName  — Filename of the associated DCF
+│       ├── Nodes            — Dictionary<byte, NetworkNode> (key = node ID)
+│       │   └── NetworkNode
+│       │       ├── NodeId       — Node address (1–127)
+│       │       ├── Present      — Whether the node is physically present
+│       │       ├── Name         — Human-readable node name
+│       │       ├── Refd         — Optional reference
+│       │       └── DcfFileName  — Filename of the associated DCF
+│       └── RemainingEntries — keys not mapped onto a property (v1.15.0)
 └── AdditionalSections       — Unknown sections (preserved for round-trip)
 ```
 
@@ -198,9 +199,20 @@ CanOpenFile.Cpj.WriteFile(project, "my_network.cpj");
 
 ---
 
+## Nodes and present flags (v1.15.0)
+
+CiA 306-3 Table 3 codes `Nodes` as hexadecimal (`0x` prefix) and `NodeXPresent` as `0x00` or `0x01`.
+
+- A missing `Nodes` entry is reported as `CPJ_MISSING_NODES`. The writer emits the number of nodes in the model.
+- A value without the `0x` prefix is still read with the usual number rules and reported as `CPJ_NODES_NOT_HEX`. `StrictParsing` throws.
+- An invalid `Nodes` value is `CPJ_INVALID_NODES`.
+- When the declared count differs from the number of loaded `NodeXPresent` entries, the reader reports `CPJ_NODE_COUNT_MISMATCH`.
+- Known present tokens, case-insensitive: `0x01`, `0x1`, `1`, `true`, `yes`, `0x00`, `0x0`, `0`, `false`, `no`. Any other non-empty value is reserved (`CPJ_RESERVED_NODE_PRESENT`): lenient mode treats it as not present; strict mode throws. An empty `NodeXPresent` does not load the node.
+- `NodeXName`, `NodeXRefd`, or `NodeXDCFName` without a loaded `NodeXPresent` stays in `NetworkTopology.RemainingEntries` and is reported as `CPJ_NODE_ENTRY_WITHOUT_PRESENT`. Strict mode does not throw for that case. The writer emits `RemainingEntries` after the generated keys; a key the writer generates (`NetName`, `NetRefd`, `Nodes`, `EDSBaseName`, and every key of a loaded node) wins.
+
 ## Round-Trip Fidelity
 
-Unknown CPJ sections are preserved in `AdditionalSections` and written back unchanged:
+Unknown CPJ sections are preserved in `AdditionalSections` and written back in the order the reader saw them (v1.15.0). Unknown keys inside a topology section are preserved in `RemainingEntries`:
 
 ```csharp
 var cpj = CanOpenFile.Cpj.ReadFile("vendor_tool.cpj");

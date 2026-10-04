@@ -6,17 +6,37 @@ This page helps you migrate from legacy `CanOpenFile` facade methods to the cano
 
 ## Upgrading to Newer Versions
 
-No code changes are required when upgrading from v1.9.x → v1.13.0 — all additions are additive. Highlights you can adopt:
+No code changes are required when upgrading from v1.9.x → v1.13.0 — all additions in that range are additive. v1.14.0 and v1.15.0 add API as well, and a few reads and writes behave differently; see [Behavior changes since v1.13.0](#behavior-changes-since-v1130) below. Highlights you can adopt:
 
 | Version | What was added |
 |---------|----------------|
 | **v1.11.0** | Typed OD value access (`GetParameterValue<T>`, `GetParameterValueAsObject`, typed `SetParameterValue`) with optional `$NODEID` evaluation |
 | **v1.12.0** | Opt-in `CanOpenFileOptions.StrictParsing`; CompactSubObj expansion into individual sub-objects; `SubNumber` emission/validation; decimal `FileVersion` parsing (`010` → `10`); XDC commissioning omission semantics |
 | **v1.13.0** | `Read*WithDiagnostics` parse-diagnostics channel; `CanOpenDataType` / `CanOpenObjectType` metadata constants; strong-named assembly; `EdsParseException.Code` |
+| **v1.14.0** | `CanOpenValidationOptions` (`CheckSubNumberCount`, `CheckValueRanges`, `RequireMandatoryEntries`, `Strict`); `CanOpenFile.Validate` / `ValidateAsync` overloads that take those options. Default validation is unchanged. |
+| **v1.15.0** | `CanOpenFileOptions.Encoding`, `CanOpenWriteOptions.Encoding`, `CanOpenWriteOptions.NewLine`; further opt-in validation flags (`CheckObjectListRanges`, `RequireIso646`, `CheckLineLength`, `CheckObjectListEntries`); `RemainingEntries`, `SectionRemainingEntries`, `FileVersionText`, `PPOffsetAddressDifference`, `UniqueIdRef`, `OrderNumbers`, `Versions`, `BaudRate100`, `AutoBaudRate`, and the XDD feature flags on `DeviceInfo` |
 
 > **Strong naming (v1.13.0):** if you consume EdsDcfNet on **.NET Framework** and upgrade to 1.13.0 or later, **rebuild** your project against the new package — the assembly identity changed from unsigned to strong-named. No source changes are required. On .NET (Core) 5+ nothing changes.
 
 See the [CHANGELOG](https://github.com/dborgards/eds-dcf-net/blob/main/CHANGELOG.md) for the full release notes.
+
+### Behavior changes since v1.13.0
+
+These are the places where the same call produces a different result after upgrading from v1.13.0. New properties and opt-in flags are not listed here.
+
+- **Lenient EDS/DCF reads no longer abort** on a malformed `ObjectType`, `DataType`, `SubNumber`, `CompactSubObj`, `ObjFlags`, object-list index, `[DeviceInfo]` number, `[DeviceComissioning]` number, comment/`Tools`/module counter, or `[DynamicChannels]` `NrOfSeg` / `Type` / `PPOffset`. The object or section is kept, the absent-key default is used, and `Read*WithDiagnostics` reports a `ParseDiagnostic`. `StrictParsing` still throws `EdsParseException` with the same code. A readable `NodeID` outside 1–127 is kept in lenient mode (`INVALID_NODE_ID`) instead of failing the read.
+- **DCF output uses `[DeviceComissioning]`** (CiA 306-1, one `m`). Readers of both spellings are unchanged. If a file contains both spellings, the normative one is loaded and the other stays in `AdditionalSections`.
+- **`$NODEID` with several `+` offsets** (`$NODEID+0x200+1`) is evaluated. v1.13.0 rejected that form. A single `-` offset is unchanged.
+- **Sub-index sections above `SubNumber` are loaded.** v1.13.0 stopped at `SubNumber` and dropped the rest (for example `[1010sub4]` when `SubNumber=3`).
+- **Written `SubNumber`** is the count of described sub-indexes including `00h` and excluding `FFh`, not the highest sub-index. **`Comments.Lines`** is written from the comment lines, not from the stored `Lines` value. A validated EDS/DCF write rejects a gap in those line numbers.
+- **CiA 306-1 Table 7 keys** that the object type does not support are still read (diagnostic `INI_OBJECT_KEY_NOT_SUPPORTED`) and are omitted on write, including on `[MxFixedxxxx]`, `[MxFixedxxxxsubx]`, and `[MxSubExtxxxx]`.
+- **A missing `EDSVersion` reads as `3.0`** (CiA 306-1 Table 1). A model you construct in code still defaults `EdsFileInfo.EdsVersion` to `4.0`. A DOMAIN object with an absent `DataType` or `AccessType` reads as data type `0x000F` and access `rw`.
+- **Typed `OCTET_STRING` formatting** no longer prefixes `0x` (CiA 306-1 §6.3). Parsing still accepts both forms. An empty `byte[]` is formatted as `"0x"` so it stays distinct from an unset value.
+- **`ConvertToDcf` description** is `DCF generated from EDS` when `FileInfo.FileName` is missing or whitespace, and `DCF generated from {FileName}` otherwise (the file name is trimmed).
+- **XDD/XDC `fileVersion`** is a free string. Strict mode no longer rejects non-numeric text; the original is kept in `FileVersionText` and reported (`XDD_FILE_VERSION_MAJOR_MINOR` or `XDD_FILE_VERSION_NOT_NUMERIC`). `100 Kbps` and `auto-baudRate` are known baud rates. `nodeID` accepts the `xsd:unsignedByte` lexical space (surrounding whitespace and a leading `+`). `actualBaudRate` `100 Kbps` sets `Baudrate` to 100.
+- **CPJ `NodeXPresent`** values other than `0x00` / `0x01` (and the aliases `0`, `1`, `true`, `false`, `yes`, `no`, `0x0`, `0x1`) are reserved: lenient mode treats them as not present and reports `CPJ_RESERVED_NODE_PRESENT`; strict mode throws. `Nodes` without a `0x` prefix is reported as `CPJ_NODES_NOT_HEX` (strict: throw).
+- **File writes are atomic**, and a null model throws `ArgumentNullException` instead of a format write exception. Unix modes of an existing file are preserved, and symbolic links are followed. An explicit `Encoding` no longer turns invalid bytes into U+FFFD. INI section names, keys, and values that cannot round-trip are rejected on every EDS/DCF/CPJ write.
+- **EDS/DCF file times** read from XDD (`xsd:time`) are written as `hh:mmAM/PM`. A value that is neither form is written unchanged; a validated EDS/DCF write reports `INI_FILE_TIME_INVALID`.
 
 ---
 

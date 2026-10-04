@@ -2,7 +2,7 @@
 
 **EdsDcfNet** is a comprehensive, zero-dependency C# .NET library for reading and writing CANopen device description files according to **CiA DS 306 v1.4** and **CiA 311**.
 
-> Wiki documentation aligned with **v1.13.0** (September 2026).
+> Wiki documentation aligned with **v1.15.0** (October 2026). v1.14.0 (September 2026) is included; it was not covered by the previous wiki update.
 
 [![NuGet Version](https://img.shields.io/nuget/v/EdsDcfNet)](https://www.nuget.org/packages/EdsDcfNet)
 [![Build Status](https://github.com/dborgards/eds-dcf-net/actions/workflows/build.yml/badge.svg)](https://github.com/dborgards/eds-dcf-net/actions/workflows/build.yml)
@@ -24,6 +24,26 @@ CANopen is a communication protocol for industrial automation systems. Every CAN
 
 EdsDcfNet lets you read, write, create, and convert all five file formats from C# with a simple, intuitive API. The Object Dictionary is a first-class, editable model — not limited to file conversion.
 
+### What's New in v1.15.0
+
+- **Encoding** — `CanOpenFileOptions.Encoding` and `CanOpenWriteOptions.Encoding` cover EDS, DCF, CPJ, XDD, and XDC. The default write is still UTF-8 without a BOM. An INI read with `Encoding` left unset tries strict UTF-8 and, when that fails, decodes the same bytes as ISO-8859-1 and reports `INI_DECODED_AS_ISO_8859_1`. XDD/XDC follow a byte-order mark, otherwise the encoding named by the XML declaration, otherwise UTF-8. An explicit encoding does not fall back to ISO-8859-1; invalid bytes fail the read with `EdsParseException` and code `INVALID_ENCODED_BYTES` in both lenient and strict mode. String overloads ignore the read encoding. See [[API Reference|API-Reference#options-types]].
+- **Line endings** — `CanOpenWriteOptions.NewLine` accepts only `"\n"` and `"\r\n"`. Any other value throws `ArgumentException` when the property is set. The default remains `Environment.NewLine`.
+- **Unknown keys on round-trip** — a key inside a known section that the reader does not map is kept, in file order, on that object's `RemainingEntries` (`OrderedStringDictionary`). Sections that have no object of their own (object lists, `[DummyUsage]`, `[Tools]`, module sections, compact name/value lists, and sections the reader does not load) go in `SectionRemainingEntries`. Writers emit those entries after the keys they generate; a generated key wins. An object section that is not in the object lists is preserved and reported as `INI_UNLISTED_OBJECT_SECTION`. See [[Reading EDS Files|Reading-EDS-Files#parsing-details]].
+- **`PPOffset` and XDD dynamic channels** — `DynamicChannelSegment.PPOffsetAddressDifference` (`uint?`) holds the optional CiA 306-3 address difference (`PPOffset = offset, addressDifference`). XDD/XDC ignore that second value. `maxNumber` and `bitAlignment` map to `MaxNumber` and `BitAlignment`. See [[Reading EDS Files|Reading-EDS-Files#dynamic-channels-v1150]].
+- **Opt-in validation** — `CanOpenValidationOptions` adds `CheckObjectListRanges`, `RequireIso646`, `CheckLineLength`, and `CheckObjectListEntries` on top of the v1.14.0 sets. `CanOpenValidationOptions.Strict` turns every set on. Default `Validate` and `CanOpenWriteOptions.Validated` keep the historic checks. See [[API Reference|API-Reference#model-validation]].
+- **XDD/XDC model** — `EdsFileInfo.FileVersionText` keeps a free-form `fileVersion`. `BaudRates` adds `BaudRate100` (`100 Kbps`) and `AutoBaudRate`. `DeviceInfo.OrderNumbers` (`DeviceOrderNumber`) and `Versions` (`DeviceVersion` / `DeviceVersionType`) round-trip order numbers and SW/FW/HW versions. CANopen feature flags on `DeviceInfo`: `SelfStartingDevice`, `SdoRequestingDevice`, `FlyingMaster`, `SdoManager`, `ConfigurationManager`, `LayerSettingServiceMaster`. `CanOpenObject.UniqueIdRef` and `CanOpenSubObject.UniqueIdRef` are filled from the referenced application-process parameter when the object omits the attribute, and the reference is written back. The reader lists 1018h in `MandatoryObjects`. See [[Reading and Writing XDD/XDC Files|Reading-and-Writing-XDD-XDC-Files]].
+- **CPJ topology** — `NetworkTopology.RemainingEntries` keeps unknown topology keys and `NodeXName` / `NodeXRefd` / `NodeXDCFName` entries that have no loaded `NodeXPresent` (diagnostic `CPJ_NODE_ENTRY_WITHOUT_PRESENT`; strict mode does not throw). `Nodes` is hexadecimal. Reserved `NodeXPresent` values are reported as `CPJ_RESERVED_NODE_PRESENT`. See [[Working with CPJ Files|Working-with-CPJ-Files]].
+- **Writes** — `WriteFile` / `WriteFileAsync` replace the target atomically. A null model throws `ArgumentNullException`. On Unix the existing file mode is kept, and a symbolic link is written through to its target. INI writers reject text that would not survive a read-back (C0 controls, a tab outside a value, leading or trailing whitespace, and the separators `=`, `[`, `]`, or a key that starts with `;`) by throwing the format's write exception. Those exceptions share the `WriteException` base.
+- **EDS → DCF** — when `FileInfo.FileName` is missing or whitespace, `ConvertToDcf` sets `Description` to `DCF generated from EDS` (otherwise `DCF generated from {FileName}`). Typed `OCTET_STRING` values are formatted as hex bytes without a `0x` prefix; an empty `byte[]` is still `"0x"`. See [[EDS to DCF Conversion|EDS-to-DCF-Conversion]].
+
+### What's New in v1.14.0
+
+- **`[DeviceComissioning]`** — the DCF writer emits the CiA 306-1 spelling (one `m`). The reader still accepts `[DeviceCommissioning]`. When both sections are present, the normative spelling is read and the other is kept in `AdditionalSections` (`INI_DUPLICATE_DEVICE_COMMISSIONING`).
+- **`$NODEID` formulas** — several `+` offsets are summed (`$NODEID+0x200+1`), with an overflow check on the total. A single `-` offset stays supported. Mixed `+`/`-` and empty terms are rejected. See [[EDS to DCF Conversion|EDS-to-DCF-Conversion#nodeid-formula-evaluation]].
+- **Sub-indexes** — the reader keeps every sub-index section from `00h` through `FFh`, including sections above `SubNumber`. `SubNumber` counts described sub-indexes including `00h` and excluding `FFh`.
+- **Lenient numeric keys** — a malformed `ObjectType`, `DataType`, `SubNumber`, `CompactSubObj`, `ObjFlags`, or object-list index no longer aborts a lenient EDS/DCF read. The object is kept, the absent-key default is applied, and a `ParseDiagnostic` is reported. `StrictParsing` still throws `EdsParseException` with the same code.
+- **Opt-in CiA 306 checks** — `CanOpenValidationOptions.CheckSubNumberCount`, `CheckValueRanges` (`$NODEID` uses the DCF node-ID, or node-IDs 1 and 127 in an EDS), and `RequireMandatoryEntries` (objects 1000h, 1001h, and 1018h must be present and listed in `MandatoryObjects`). All three are off by default.
+
 ### What's New in v1.13.0
 
 - **Parse diagnostics channel** — `Read*WithDiagnostics` methods return the parsed model *and* every lenient-mode repair as a `ParseDiagnostic` (stable machine-readable codes, severity, path, line, raw vs. coerced value). Ideal for import UIs and device-file validators. See [[Error Handling|Error-Handling#parse-diagnostics-v1130]].
@@ -32,7 +52,7 @@ EdsDcfNet lets you read, write, create, and convert all five file formats from C
 - **Thread-safety contract** — format entry points are safe for concurrent use; models remain mutable and per-thread. See [[API Reference|API-Reference#thread-safety]].
 - `EdsParseException` now carries a stable, machine-readable `Code` matching the diagnostic codes.
 
-Earlier highlights: **v1.12.0** introduced opt-in `CanOpenFileOptions.StrictParsing` (lenient coercions fail fast with `EdsParseException`), CompactSubObj expansion into individual sub-objects, and `SubNumber` emission/validation. **v1.11.0** added typed OD value access and `$NODEID` evaluation on typed getters. See [[Object Dictionary|Object-Dictionary]], [[Migration Guide|Migration-Guide]], and the [CHANGELOG](https://github.com/dborgards/eds-dcf-net/blob/main/CHANGELOG.md).
+Earlier highlights: **v1.13.0** added the parse-diagnostics channel, `CanOpenDataType` metadata, and a strong-named assembly (details below). **v1.12.0** introduced opt-in `CanOpenFileOptions.StrictParsing` (lenient coercions fail fast with `EdsParseException`), CompactSubObj expansion into individual sub-objects, and `SubNumber` emission/validation. **v1.11.0** added typed OD value access and `$NODEID` evaluation on typed getters. See [[Object Dictionary|Object-Dictionary]], [[Migration Guide|Migration-Guide]], and the [CHANGELOG](https://github.com/dborgards/eds-dcf-net/blob/main/CHANGELOG.md).
 
 ---
 
@@ -54,6 +74,9 @@ Earlier highlights: **v1.12.0** introduced opt-in `CanOpenFileOptions.StrictPars
 | Strict Parsing (v1.12) | Opt-in `StrictParsing` fails fast on malformed tokens instead of coercing |
 | Data-Type Metadata (v1.13) | CiA 301 bit lengths, signedness, and names via `CanOpenDataType` |
 | Strong-Named Assembly (v1.13) | `EdsDcfNet.dll` carries a strong name since 1.13.0 |
+| Encoding and NewLine (v1.15) | `CanOpenFileOptions.Encoding`, `CanOpenWriteOptions.Encoding`, `CanOpenWriteOptions.NewLine` |
+| Unknown-key round-trip (v1.15) | `RemainingEntries` and `SectionRemainingEntries` |
+| Opt-in CiA 306 validation (v1.14–v1.15) | `CanOpenValidationOptions` rule sets, including `Strict` |
 | Typed ApplicationProcess | Full programmatic access to CiA 311 §6.4.5 parameters |
 | Modular Devices | Bus couplers with pluggable I/O modules |
 | Zero Dependencies | No external NuGet packages required |

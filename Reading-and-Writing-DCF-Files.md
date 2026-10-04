@@ -28,7 +28,7 @@ DeviceConfigurationFile
 ├── FileInfo              — [FileInfo] section
 ├── DeviceInfo            — [DeviceInfo] section
 ├── ObjectDictionary      — OD with ParameterValue entries per object
-├── DeviceCommissioning   — [DeviceCommissioning] section (node ID, baud rate)
+├── DeviceCommissioning   — commissioning section (node ID, baud rate); written as [DeviceComissioning]
 ├── ConnectedModules      — [ConnectedModules] (modular devices)
 ├── Comments              — [Comments] (optional)
 ├── SupportedModules      — [ModuleInfo] (optional)
@@ -124,6 +124,10 @@ Console.WriteLine(dcfContent);
 **Output encoding:** UTF-8 without BOM. This is ASCII-compatible for standard content and preserves Unicode characters in vendor names and descriptions.
 
 > **Node ID validation (v1.12.0):** writing a DCF whose commissioning section carries a `NodeId` outside the valid range 1–127 is rejected. Use `CanOpenWriteOptions.Validated` to catch commissioning and OD consistency problems before output.
+>
+> **Section spelling (v1.14.0):** the writer emits `[DeviceComissioning]` (CiA 306-1 Table 12, one `m`). The reader accepts that spelling and `[DeviceCommissioning]`. If both are present, the normative spelling is read and the other section is kept in `AdditionalSections` with diagnostic `INI_DUPLICATE_DEVICE_COMMISSIONING` (strict mode throws).
+>
+> **Lenient numbers (v1.15.0):** a malformed `NodeID`, `Baudrate`, `NetNumber`, or `LSS_SerialNumber` no longer aborts a lenient read. The absent-key default is used (`NodeID` 1, `Baudrate` 250, `NetNumber` 0, `LSS_SerialNumber` left unset) and a diagnostic is reported (`INVALID_NODE_ID`, `INVALID_BAUDRATE`, `INVALID_NET_NUMBER`, `INVALID_LSS_SERIAL_NUMBER`). A readable `NodeID` outside 1–127 is kept and reported; `StrictParsing` throws. The same policy applies to numeric `[DeviceInfo]` keys (`INVALID_DEVICE_INFO_NUMBER`). Unmapped commissioning keys are on `DeviceCommissioning.RemainingEntries`.
 
 ---
 
@@ -145,7 +149,7 @@ dcf.DeviceCommissioning.NodeName = "UpdatedName";
 CanOpenFile.Dcf.WriteFile(dcf, "modified.dcf");
 ```
 
-**Round-trip fidelity:** Unknown and vendor-specific sections are stored in `AdditionalSections` and written back unchanged — no data is lost.
+**Round-trip fidelity:** Unknown and vendor-specific sections are stored in `AdditionalSections` and written back unchanged — no data is lost. Since v1.15.0, unmapped keys of known sections are kept on `RemainingEntries` or in `SectionRemainingEntries` and written after the generated keys, in the order the reader saw. `CreationTime` and `ModificationTime` that were read as XDD `xsd:time` are written as `hh:mmAM/PM` (the clock time is kept; seconds and a time zone are not). A value that is neither that form nor `xsd:time` is written unchanged; a validated write reports `INI_FILE_TIME_INVALID`.
 
 ---
 

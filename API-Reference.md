@@ -1,6 +1,6 @@
 # API Reference
 
-The public API surface of EdsDcfNet (v1.13.0). All file operations are available through format-specific entry points on the static `CanOpenFile` class, plus typed and string extension methods on `ObjectDictionary`.
+The public API surface of EdsDcfNet (v1.15.0). All file operations are available through format-specific entry points on the static `CanOpenFile` class, plus typed and string extension methods on `ObjectDictionary`.
 
 ---
 
@@ -88,7 +88,7 @@ string WriteToString(TModel model)
 | `WriteFileAsync` / `WriteStreamAsync` | Asynchronous write |
 | `WriteToString` | Serializes to a .NET string |
 
-**Throws:** Format-specific write exceptions (`EdsWriteException`, `DcfWriteException`, etc.), `ModelValidationException` when `CanOpenWriteOptions.Validated` is used and the model is invalid, `IOException` on file access errors
+**Throws:** Format-specific write exceptions (`EdsWriteException`, `DcfWriteException`, `CpjWriteException`, `XddWriteException`, `XdcWriteException`), all derived from `WriteException`; `ModelValidationException` when `CanOpenWriteOptions.Validated` is used and the model is invalid; `ArgumentNullException` for a null model; `IOException` on file access errors. `WriteFile` / `WriteFileAsync` write to a temporary file in the target directory and replace the destination only after the content is complete, so a failure or cancellation leaves the previous file in place. On Unix the mode of an existing file is kept, and a symbolic link is written through to its final target.
 
 **Pre-write validation:**
 
@@ -132,6 +132,8 @@ DeviceConfigurationFile ConvertToDcf(
 **Notes:**
 - `FileRevision` in the generated DCF is incremented from the source EDS, clamped at **255**
 - Pass an explicit `timestamp` (typically `DateTime.UtcNow`) for deterministic output in tests
+- `Description` is `DCF generated from {FileName}` after trimming `FileInfo.FileName`, or `DCF generated from EDS` when that name is missing or whitespace (v1.15.0)
+- `$NODEID` formulas may contain several `+` offsets; they are summed (v1.14.0). A single `-` offset remains supported. Mixed operators and empty terms throw
 - **Throws:** `ArgumentException` if `nodeId` is outside 1–127, `EdsParseException` on `$NODEID` formula errors
 
 ---
@@ -142,6 +144,11 @@ DeviceConfigurationFile ConvertToDcf(
 IReadOnlyList<ValidationIssue> Validate(ElectronicDataSheet eds)
 IReadOnlyList<ValidationIssue> Validate(DeviceConfigurationFile dcf)
 IReadOnlyList<ValidationIssue> Validate(NodelistProject cpj)
+
+IReadOnlyList<ValidationIssue> Validate(ElectronicDataSheet eds, CanOpenValidationOptions? options)
+IReadOnlyList<ValidationIssue> Validate(DeviceConfigurationFile dcf, CanOpenValidationOptions? options)
+Task<IReadOnlyList<ValidationIssue>> ValidateAsync(ElectronicDataSheet eds, CanOpenValidationOptions? options, CancellationToken cancellationToken)
+Task<IReadOnlyList<ValidationIssue>> ValidateAsync(DeviceConfigurationFile dcf, CanOpenValidationOptions? options, CancellationToken cancellationToken)
 
 Task<IReadOnlyList<ValidationIssue>> ValidateAsync(ElectronicDataSheet eds, CancellationToken cancellationToken = default)
 Task<IReadOnlyList<ValidationIssue>> ValidateAsync(DeviceConfigurationFile dcf, CancellationToken cancellationToken = default)
@@ -164,10 +171,25 @@ Current checks include:
 - Object dictionary consistency (list membership, duplicates, missing entries)
 - Object-level constraints (object type validity, parameter-name length, SubNumber mismatch)
 
+Stricter CiA 306 checks are opt-in through `CanOpenValidationOptions` (v1.14.0 / v1.15.0). `null` options are the same as `CanOpenValidationOptions.Default`. Default `Validate` and `CanOpenWriteOptions.Validated` do not enable these sets. `CanOpenValidationOptions.Strict` enables all of them. The async overloads that take options have no default on the cancellation token, so `ValidateAsync(model, default)` still means the token overload.
+
+| Property | `ValidationIssue.Code` | What it checks |
+|----------|------------------------|----------------|
+| `CheckSubNumberCount` | (no dedicated code) | `SubNumber` equals the described sub-indexes including `00h` and excluding `FFh`. A `SubNumber` of 0 with only sub-index `00h` is reported. Objects with a non-zero `CompactSubObj` are not reported. |
+| `CheckValueRanges` | (no dedicated code) | `DefaultValue`, `LowLimit`, `HighLimit`, and `ParameterValue` fit the integer, BOOLEAN, or REAL `DataType`; `LowLimit` <= `HighLimit`; values lie inside the limits. `$NODEID` uses the DCF node-ID, or node-IDs 1 and 127 in an EDS. |
+| `RequireMandatoryEntries` | (no dedicated code) | 1000h, 1001h, and 1018h are present and listed in `MandatoryObjects`; every object and sub-object has a `ParameterName`; VAR entries have a `DataType` (including DEFSTRUCT members); `FileName`, `VendorName`, and `ProductName`; a configured DCF commissioning section. |
+| `CheckObjectListRanges` | `OBJECT_LIST_INDEX_OUT_OF_RANGE` | `OptionalObjects` indexes in 1000h–1FFFh or 6000h–9FFFh; `ManufacturerObjects` indexes in 2000h–5FFFh. |
+| `RequireIso646` | `ISO646_CHARACTER_NOT_ALLOWED` | EDS/DCF text the INI writer would produce is ISO/IEC 646 (7-bit) only. Off by default because this library writes UTF-8. |
+| `CheckLineLength` | `LINE_TOO_LONG` | No EDS/DCF line longer than 255 characters. |
+| `CheckObjectListEntries` | `INI_OBJECT_LIST_EXTRA_ENTRY` | A numbered object-list entry kept in `SectionRemainingEntries` would be written above `SupportedObjects` or replaced by a generated entry. |
+
+A validated EDS or DCF write also reports, without an extra flag: reserved `ObjFlags` bits 2..31 (`INI_OBJ_FLAGS_RESERVED_BITS`; XDD/XDC allow bit 2 and report bits 3..31 as `XDD_OBJ_FLAGS_RESERVED_BITS`), comment lines longer than 249 characters (248 in `[MxComments]`), and `ParamRefd` / `UploadFile` / `DownloadFile` longer than 249 / 244 / 242 (`INI_VALUE_TOO_LONG`). Text that cannot round-trip is `INI_TEXT_NOT_ROUND_TRIPPABLE`.
+
 ```csharp
 using EdsDcfNet.Validation;
 
 var issues = CanOpenFile.Validate(dcf);
+var strict = CanOpenFile.Validate(dcf, CanOpenValidationOptions.Strict);
 foreach (var issue in issues)
     Console.WriteLine(issue);
 ```
@@ -183,7 +205,8 @@ Shared read options for all format entry points. The type is immutable (`init`-o
 | Property | Default | Description |
 |----------|---------|-------------|
 | `MaxInputSize` | 10 MiB | Maximum input size (file bytes or decoded character count) |
-| `StrictParsing` | `false` | When `true`, silent lenient-mode coercions throw `EdsParseException` instead (v1.12.0). Coverage: duplicate INI keys, unknown boolean / present-flag / access-type tokens, XDD/XDC baud-rate strings, `FileVersion` / `FileRevision` tooling forms, missing XDD/XDC `index` / `objectType`, malformed DummyUsage keys and unsigned numeric attributes. |
+| `StrictParsing` | `false` | When `true`, silent lenient-mode coercions throw `EdsParseException` instead (v1.12.0). The same condition is a `ParseDiagnostic` when lenient. See [[Error Handling|Error-Handling#strict-parsing-v1120]]. |
+| `Encoding` | `null` | Byte decoding for every format (v1.15.0). `null`: INI is strict UTF-8 with an ISO-8859-1 fallback (`INI_DECODED_AS_ISO_8859_1`); XDD/XDC follow a BOM, else the XML declaration, else UTF-8. An explicit value does not fall back. Invalid bytes throw `EdsParseException` with `INVALID_ENCODED_BYTES` in both modes. String reads ignore this property. |
 
 ```csharp
 public static CanOpenFileOptions Default { get; }
@@ -206,10 +229,17 @@ Optional write behavior for format entry point write methods.
 | Property | Default | Description |
 |----------|---------|-------------|
 | `ValidateBeforeWrite` | `false` | When `true`, validates the model and throws `ModelValidationException` on failure |
+| `Encoding` | `null` | Byte encoding for every format (v1.15.0). `null` writes UTF-8 without a BOM, and the XDD/XDC declaration names that encoding. `WriteToString` ignores it (the XDD/XDC declaration in the string stays UTF-8). Characters the encoding cannot represent throw the format's write exception for EDS/DCF/CPJ (inner `EncoderFallbackException`); XDD/XDC emit a numeric character reference. |
+| `NewLine` | `Environment.NewLine` | Line ending for every format (v1.15.0). Only `"\n"` and `"\r\n"` are accepted; any other value, including `null`, throws `ArgumentException` when set. EDS/DCF/CPJ use it for every line. XDD/XDC use it between elements and inside text; line breaks inside attribute values stay character references. |
 
 ```csharp
 public static CanOpenWriteOptions Default { get; }      // validation disabled
 public static CanOpenWriteOptions Validated { get; }    // validation enabled
+```
+
+```csharp
+var options = new CanOpenWriteOptions { NewLine = "\n", Encoding = Encoding.Latin1 };
+CanOpenFile.Eds.WriteFile(eds, "device.eds", options);
 ```
 
 ---
@@ -225,7 +255,7 @@ using EdsDcfNet.Diagnostics;
 | `CanOpenReadResult<TModel>` | Result of a `Read*WithDiagnostics` call: `Model`, `Diagnostics` (`IReadOnlyList<ParseDiagnostic>`), `HasDiagnostics` |
 | `ParseDiagnostic` | One lenient-mode repair: `Severity`, `Code`, `Path`, `Message`, `Line`, `RawValue`, `CoercedTo` |
 | `ParseSeverity` | `Info` / `Warning` / `Error` |
-| `ParseDiagnosticCodes` | Stable string constants for every reported condition, e.g. `IniDuplicateKey` (`"INI_DUPLICATE_KEY"`), `UnknownBooleanToken`, `UnknownAccessTypeToken`, `XddMissingIndex`, `XddMissingObjectType`, `XddUnknownBaudRate`, `XddInvalidNumericAttribute` |
+| `ParseDiagnosticCodes` | Stable string constants for every reported condition. Examples: `IniDuplicateKey` (`INI_DUPLICATE_KEY`), `UnknownBooleanToken`, `UnknownAccessTypeToken`, `IniMalformedSectionHeader`, `IniUnlistedObjectSection`, `IniObjectKeyNotSupported`, `InvalidObjectType`, `InvalidDataType`, `InvalidNodeId`, `InvalidDynamicChannelPpOffset`, `IniDecodedAsIso88591`, `InvalidEncodedBytes`, `XddMissingIndex`, `XddUnknownBaudRate`, `XddFileVersionNotNumeric`, `XddUnresolvedUniqueIdRef`, `CpjReservedNodePresent`, `CpjNodesNotHex`, `CpjNodeEntryWithoutPresent` |
 
 `ParseDiagnostic.ToString()` renders a single line, e.g. `[Warning] INI_DUPLICATE_KEY at FileInfo.FileName:42: …`. The same condition that reports a diagnostic in lenient mode throws an `EdsParseException` with the same `Code` under `StrictParsing`.
 
@@ -260,8 +290,19 @@ See [[Migration Guide|Migration-Guide]] for a complete mapping.
 | `SupportedModules` | `List<ModuleInfo>` | Modular device modules |
 | `DynamicChannels` | `DynamicChannels?` | CiA 302-4 dynamic channels |
 | `Tools` | `List<ToolInfo>` | Tool sections |
-| `AdditionalSections` | `Dictionary<string, Dictionary<string, string>>` | Unknown sections |
+| `AdditionalSections` | `Dictionary<string, Dictionary<string, string>>` | Unknown sections, written in reader order when the reader saw the name (v1.15.0) |
+| `SectionRemainingEntries` | `Dictionary<string, OrderedStringDictionary>` | Unmapped keys of standard sections that have no object of their own (v1.15.0) |
 | `ApplicationProcess` | `ApplicationProcess?` | Typed CiA 311 §6.4.5 model; `null` for EDS files or when element is absent |
+
+---
+
+`EdsFileInfo.FileVersion` stays the CiA 306 `Unsigned8`. `FileVersionText` (v1.15.0) keeps the original XDD/XDC `fileVersion` when it is not the plain decimal spelling of `FileVersion`. The XDD/XDC writer emits that text while `FileVersion` is unchanged; EDS and DCF writers always write `FileVersion`. `EdsFileInfo.RemainingEntries` holds unmapped `[FileInfo]` keys. In a DCF, `LastEds` is the template EDS file name; an EDS keeps a `LastEDS` key in `RemainingEntries`.
+
+`DynamicChannels.RemainingEntries` holds unmapped `[DynamicChannels]` keys. Each `DynamicChannelSegment` has `PPOffset` (`uint`) and `PPOffsetAddressDifference` (`uint?`, EDS/DCF only). `MaxNumber` (`uint?`) and `BitAlignment` (`byte?`) come from XDD/XDC `maxNumber` and `bitAlignment`.
+
+`ModuleInfo` (v1.15.0 read/write): `FixedObjects` and `FixedObjectDefinitions` from `[MxFixedxxxx]` / `[MxFixedxxxxsubx]`; `SubExtends` from `[MxSubExtends]`; `SubExtensionDefinitions` (`ModuleSubExtension`, including `Count` and `ObjExtend`) from `[MxSubExtxxxx]`; `Comments` from `[MxComments]`. Identity fields are `ProductName`, `ProductVersion`, and `ProductRevision`.
+
+`BaudRates` (v1.15.0) adds `BaudRate100` (XDD/XDC `100 Kbps` only; EDS/DCF have no `BaudRate_100` key) and `AutoBaudRate` (`auto-baudRate`, XDD/XDC only).
 
 ---
 
@@ -289,6 +330,7 @@ All properties of `ElectronicDataSheet`, plus:
 | `LssSerialNumber` | `uint?` | LSS serial number |
 | `NodeRefd` | `string?` | Node reference (e.g., database ID) |
 | `NetRefd` | `string?` | Network reference |
+| `RemainingEntries` | `OrderedStringDictionary` | Unmapped `[DeviceComissioning]` keys (v1.15.0) |
 
 ---
 
@@ -309,6 +351,15 @@ All properties of `ElectronicDataSheet`, plus:
 | `NrOfTxPdo` | `ushort` | Number of TPDOs |
 | `LssSupported` | `bool` | LSS layer setting services |
 | `CANopenSafetySupported` | `bool` | EN 50325-5 safety support |
+| `OrderNumbers` | `List<DeviceOrderNumber>` | XDD/XDC `orderNumber` elements, in order (v1.15.0). Authoritative for XDD/XDC while non-empty; `OrderCode` is the first entry and is what EDS/DCF write |
+| `Versions` | `List<DeviceVersion>` | XDD/XDC `version` elements (`DeviceVersionType`: `Software` / `Firmware` / `Hardware`) (v1.15.0). Authoritative for XDD/XDC while non-empty |
+| `SelfStartingDevice` | `bool` | XDD/XDC `selfStartingDevice`. Not written to EDS/DCF |
+| `SdoRequestingDevice` | `bool` | XDD/XDC `SDORequestingDevice`. Not written to EDS/DCF |
+| `FlyingMaster` | `bool` | XDD/XDC `flyingMaster`. Not written to EDS/DCF |
+| `SdoManager` | `bool` | XDD/XDC `SDOManager`. Not written to EDS/DCF |
+| `ConfigurationManager` | `bool` | XDD/XDC `configurationManager`. Not written to EDS/DCF |
+| `LayerSettingServiceMaster` | `bool` | XDD/XDC `layerSettingServiceMaster`. Not written to EDS/DCF |
+| `RemainingEntries` | `OrderedStringDictionary` | `[DeviceInfo]` keys the reader does not map, including compatibility keys such as `ProductVersion` (v1.15.0) |
 
 ---
 
@@ -330,7 +381,9 @@ All properties of `ElectronicDataSheet`, plus:
 | `SrdoMapping` | `bool` | Can be mapped to SRDO |
 | `SubObjects` | `Dictionary<byte, CanOpenSubObject>` | Sub-objects (ARRAY/RECORD) |
 | `ObjectLinks` | `List<ushort>` | Linked object indices |
-| `ObjFlags` | `uint` | Object flags bitfield |
+| `ObjFlags` | `uint` | Object flags bitfield. EDS/DCF reserve bits 2..31 (CiA 306-1 Table 8). XDD/XDC `objFlags` is four-digit `xsd:hexBinary` and defines bit 2 |
+| `UniqueIdRef` | `string?` | CiA 311 `uniqueIDRef` (v1.15.0). Absent attributes are filled from the referenced `ApplicationProcess` parameter (direct simple type or `dataTypeIDRef`, `access`, `defaultValue`, one range, and `label` when `name` is missing). An explicit attribute wins. `variableRef` and `templateIDRef` are not followed (`XDD_UNIQUE_ID_REF_INDIRECT`). The writer emits the reference while a parameter with that id still exists |
+| `RemainingEntries` | `OrderedStringDictionary` | Unmapped keys of this object section (v1.15.0) |
 | `UploadFile` | `string?` | DOMAIN upload payload file reference (DCF) |
 | `DownloadFile` | `string?` | DOMAIN download payload file reference (DCF) |
 
@@ -352,7 +405,8 @@ All properties of `ElectronicDataSheet`, plus:
 | `NetName` | `string?` | Network name |
 | `NetRefd` | `string?` | Network reference |
 | `EdsBaseName` | `string?` | Base path for EDS/DCF files |
-| `Nodes` | `Dictionary<byte, NetworkNode>` | Nodes keyed by node ID |
+| `Nodes` | `Dictionary<byte, NetworkNode>` | Nodes keyed by node ID. A node is loaded only when `NodeXPresent` has a usable value |
+| `RemainingEntries` | `OrderedStringDictionary` | Topology keys the reader does not map, including node keys with no loaded `NodeXPresent` (v1.15.0) |
 
 ---
 
@@ -509,6 +563,7 @@ CanOpenObjectType.Record    // 0x09
 | Exception | Namespace | Description |
 |-----------|-----------|-------------|
 | `EdsParseException` | `EdsDcfNet.Exceptions` | Parse error with optional `LineNumber`, `SectionName`, and stable `Code` (v1.13.0) |
+| `WriteException` | `EdsDcfNet.Exceptions` | Abstract base of every format write exception (`SectionName`). Catch this to handle any write failure |
 | `EdsWriteException` | `EdsDcfNet.Exceptions` | EDS write error with optional `SectionName` |
 | `DcfWriteException` | `EdsDcfNet.Exceptions` | DCF write error with optional `SectionName` |
 | `CpjWriteException` | `EdsDcfNet.Exceptions` | CPJ write error with optional `SectionName` |

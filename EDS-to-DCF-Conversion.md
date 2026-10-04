@@ -33,6 +33,8 @@ CanOpenFile.Dcf.WriteFile(dcf, "sensor_node3.dcf");
 3. **`$NODEID` formulas are evaluated** — Values like `$NODEID+0x180` are computed with the given node ID and stored as concrete numbers.
 4. **`FileRevision` is incremented** — The generated DCF's `FileRevision` is set to `min(source + 1, 255)`.
 5. **`ParameterValue` is initialized** — Each object's `DefaultValue` is copied to `ParameterValue` (if `ParameterValue` was not already set).
+6. **Description (v1.15.0)** — `Description` is `DCF generated from {FileName}` with the source name trimmed, or `DCF generated from EDS` when `FileInfo.FileName` is missing or whitespace. The commissioning section is written as `[DeviceComissioning]`.
+7. **Preserved entries** — `RemainingEntries`, `SectionRemainingEntries`, `FileVersionText`, order numbers, versions, and dynamic-channel fields are copied with the model.
 
 ---
 
@@ -46,6 +48,7 @@ CANopen devices use `$NODEID` formulas to compute node-relative addresses (e.g.,
 | `$NODEID+0x180` | 3 | `387` (= `0x183`) |
 | `$NODEID+0x200` | 3 | `515` (= `0x203`) |
 | `$NODEID+0x600` | 3 | `1539` (= `0x603`) |
+| `$NODEID+0x200+1` | 3 | `516` (several `+` offsets are summed, v1.14.0) |
 
 ```csharp
 // EDS has: DefaultValue = "$NODEID+0x180"
@@ -53,7 +56,7 @@ CANopen devices use `$NODEID` formulas to compute node-relative addresses (e.g.,
 // ParameterValue = "387"
 ```
 
-If a formula results in overflow or underflow, an `EdsParseException` is thrown.
+CiA 306-1 §6.3 allows any number of `+` offsets. A single `-` offset (`$NODEID-2`) remains supported. Mixed `+` and `-`, and empty terms, are rejected. If a formula results in overflow or underflow, an `EdsParseException` is thrown. The same rules apply to typed Object Dictionary reads that pass `nodeId`. See [[Object Dictionary|Object-Dictionary#nodeid-formulas]].
 
 ---
 
@@ -162,6 +165,12 @@ foreach (var (id, name) in nodes)
 project.Networks.Add(topology);
 CanOpenFile.Cpj.WriteFile(project, "assembly.cpj");
 ```
+
+---
+
+## OCTET_STRING values (v1.15.0)
+
+`CanOpenValueConverter.Format` writes an `OCTET_STRING` `byte[]` as uppercase hex bytes with no `0x` prefix (CiA 306-1 §6.3), for example `0102FE`. `Parse` still accepts a `0x` prefix. An empty array is formatted as `"0x"`, which reads back as an empty array, so it stays distinct from an unset value. This applies to typed `SetParameterValue` as well as to values evaluated during conversion.
 
 ---
 

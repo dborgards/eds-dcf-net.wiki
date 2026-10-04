@@ -190,8 +190,13 @@ foreach (var module in eds.SupportedModules)
 | **FileVersion / FileRevision** | Parsed as decimal like XDD — zero-padded values such as `010` parse as `10` (v1.12.0) |
 | **DeviceInfo section** | Mandatory — missing section throws `EdsParseException` |
 | **Case sensitivity** | Section and key lookups are case-insensitive |
-| **Encoding** | UTF-8 (ASCII-compatible for standard content) |
-| **Malformed tokens** | Lenient by default (see [[Error Handling|Error-Handling#error-tolerance-strategy]]); opt into `StrictParsing` or use `Read*WithDiagnostics` (v1.12.0 / v1.13.0) |
+| **Encoding** | Default: strict UTF-8, then ISO-8859-1 if the bytes are not UTF-8 (`INI_DECODED_AS_ISO_8859_1`). Set `CanOpenFileOptions.Encoding` to force one encoding; invalid bytes then throw `INVALID_ENCODED_BYTES` (v1.15.0). A byte-order mark selects UTF-8, UTF-16, or UTF-32 and is not returned as text |
+| **Malformed tokens** | Lenient by default (see [[Error Handling|Error-Handling#error-tolerance-strategy]]); opt into `StrictParsing` or use `Read*WithDiagnostics` (v1.12.0 / v1.13.0). Since v1.14.0 a malformed numeric object key keeps the object |
+| **EDSVersion** | A missing `EDSVersion`, including a missing `[FileInfo]` section, reads as `3.0`. A model created in code still defaults to `4.0` (v1.15.0) |
+| **ObjectType** | An empty `ObjectType` is VAR (`0x7`) |
+| **SubNumber** | Counts described sub-indexes including `00h` and excluding `FFh`. Sections above `SubNumber` are still loaded (v1.14.0) |
+| **Unknown keys** | Kept on `RemainingEntries` of the section object, or in `SectionRemainingEntries` when the section has no object (v1.15.0). Unlisted object sections are kept and reported as `INI_UNLISTED_OBJECT_SECTION` |
+| **Table 7** | A key the object type does not support is read and reported as `INI_OBJECT_KEY_NOT_SUPPORTED`; the writer omits it, including on module object sections (v1.15.0) |
 
 ---
 
@@ -217,6 +222,24 @@ catch (FileNotFoundException ex)
 ```
 
 See [[Error Handling|Error-Handling]] for the full error handling guide.
+
+---
+
+## Dynamic channels (v1.15.0)
+
+`[DynamicChannels]` is `ElectronicDataSheet.DynamicChannels`. Each segment's `PPOffset` is an Unsigned32. CiA 306-3 also allows `PPOffsetN=offset, addressDifference` for BOOLEAN segments; the second value is `DynamicChannelSegment.PPOffsetAddressDifference` (`uint?`). The writer emits the comma form only when that property has a value, including `0`. A malformed `PPOffset` is `INVALID_DYNAMIC_CHANNEL_PPOFFSET` in lenient mode and an `EdsParseException` in strict mode. Unmapped keys of the section stay on `DynamicChannels.RemainingEntries`.
+
+XDD/XDC use the same segment type for `dynamicChannel` but do not read or write `PPOffsetAddressDifference`. They do read and write `MaxNumber` (`maxNumber`) and `BitAlignment` (`bitAlignment`). The original `addressOffset` spelling is kept until `PPOffset` changes. The legacy attribute `pDOmappingIndex` is accepted on read when `addressOffset` is absent (`XDD_LEGACY_ATTRIBUTE` in lenient mode; strict throws) and is not written.
+
+---
+
+## Module sections (v1.15.0)
+
+`[MxFixedxxxx]` and `[MxFixedxxxxsubx]` fill `ModuleInfo.FixedObjects` and `FixedObjectDefinitions`. `[MxSubExtends]` fills `SubExtends`. `[MxSubExtxxxx]` fills `SubExtensionDefinitions` (`ModuleSubExtension`), which uses the same entries as an object description plus `Count` and `ObjExtend`. `[MxComments]` fills `ModuleInfo.Comments`. The CiA 306-1 Table 7 key matrix applies to those module object sections. A malformed `NrOfEntries` on `[xxxxName]` (and the DCF `[xxxxValue]` / `[xxxxDenotation]` lists) is `INVALID_COMPACT_LIST_COUNT`; lenient mode still applies the sub-index entries.
+
+`ModuleInfo` identity fields are `ProductName`, `ProductVersion`, and `ProductRevision`. A malformed `ProductVersion` or `ProductRevision` is `INVALID_MODULE_VERSION` (defaults `1` and `0`).
+
+Sections the reader does not load (orphan module, companion, or sub-object sections) are preserved and reported (`INI_UNLISTED_MODULE_SECTION`, `INI_ORPHAN_COMPANION_SECTION`, `INI_ORPHAN_SUB_OBJECT_SECTION`).
 
 ---
 

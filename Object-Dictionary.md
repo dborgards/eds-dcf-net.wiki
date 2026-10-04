@@ -214,7 +214,7 @@ Empty or whitespace-only configured values fall through to the default (except V
 | `0x000C` / `0x000D` | TIME_OF_DAY / TIME_DIFFERENCE — no interoperable EDS/DCF ↔ .NET mapping |
 | `0x000F` | DOMAIN — payload is referenced via `UploadFile` / `DownloadFile`, not an inline value |
 
-Integer literals may use decimal, hexadecimal (`0x…`), or octal notation. OCTET_STRING accepts hex with optional spaces/dashes (e.g. `01 02-fe`).
+Integer literals may use decimal, hexadecimal (`0x…`), or octal notation. OCTET_STRING accepts hex with optional spaces/dashes (e.g. `01 02-fe`). Since v1.15.0, `CanOpenValueConverter.Format` writes a non-empty `byte[]` without a `0x` prefix (`0102FE`). An empty array is written as `"0x"`.
 
 ### Data-Type Metadata (v1.13.0)
 
@@ -236,7 +236,7 @@ CanOpenDataType.GetName(dataType);         // "UNSIGNED32", or null when unknown
 
 ### `$NODEID` Formulas
 
-Typed reads evaluate formulas such as `$NODEID`, `$NODEID+0x200`, or `$NODEID-2` when you pass `nodeId`. The string overloads of `GetParameterValue` return the formula text unchanged. Omitting `nodeId` when a formula is present throws `InvalidOperationException`.
+Typed reads evaluate formulas such as `$NODEID`, `$NODEID+0x200`, `$NODEID+0x200+1` (several `+` offsets, summed, v1.14.0), or `$NODEID-2` (a single `-` offset) when you pass `nodeId`. Mixed operators and empty terms are rejected. The string overloads of `GetParameterValue` return the formula text unchanged. Omitting `nodeId` when a formula is present throws `InvalidOperationException`.
 
 ### Exceptions and Failure Modes
 

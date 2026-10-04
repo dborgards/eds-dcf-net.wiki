@@ -224,7 +224,9 @@ var eds = CanOpenFile.Eds.ReadFile(
 
 Strict parsing applies to reads through the `CanOpenFile` entry points (including legacy facade overloads that accept options). Direct `*Reader` APIs stay lenient — there is no public way to enable strict parsing on them.
 
-Full coverage list: duplicate keys within an INI section, unknown boolean / present-flag / access-type tokens (INI and XDD/XML variants), XDD/XDC baud-rate strings, EDS/DCF `FileVersion` / `FileRevision` and XDD/XDC `fileVersion` tooling forms, missing XDD/XDC `index` / `objectType`, malformed XDD/DummyUsage keys, and malformed XDD/XDC unsigned numeric attributes.
+Full coverage list: duplicate keys within an INI section, malformed INI section headers (`INI_MALFORMED_SECTION_HEADER`), unknown boolean / present-flag / access-type tokens (INI and XDD/XML variants), XDD/XDC baud-rate strings (`100 Kbps` and `auto-baudRate` are known as of v1.15.0), EDS/DCF `FileVersion` / `FileRevision` tooling forms, missing XDD/XDC `index` / `objectType`, malformed XDD/DummyUsage keys, malformed XDD/XDC unsigned numeric attributes, and the numeric EDS/DCF keys listed under [[Migration Guide|Migration-Guide#behavior-changes-since-v1130]].
+
+XDD/XDC `fileVersion` is a free string and is not rejected in either mode (v1.15.0); the original text is kept in `FileVersionText`. Reserved `ObjFlags` bits and a `SupportedObjects` count that disagrees with its numbered entries are reported in both modes and do not throw (`INI_OBJ_FLAGS_RESERVED_BITS`, `INI_OBJECT_LIST_COUNT_MISMATCH`). A CPJ node-name key without `NodeXPresent` is reported as `CPJ_NODE_ENTRY_WITHOUT_PRESENT` and does not throw. An explicit `CanOpenFileOptions.Encoding` that hits invalid bytes throws `INVALID_ENCODED_BYTES` in both modes.
 
 ---
 
@@ -282,7 +284,7 @@ var eds = CanOpenFile.Eds.ReadFile("vendor_device.eds");
 
 ### Missing `[DeviceCommissioning]` Section
 
-If a DCF file omits the entire `[DeviceCommissioning]` section (no `NodeID` key at all), parsing succeeds and `DeviceCommissioning.NodeId` defaults to `0` — no exception is thrown. If a `NodeID` key is present but outside the valid range 1–127, an `EdsParseException` is thrown.
+If a DCF file omits the entire commissioning section (no `NodeID` key at all), parsing succeeds and `DeviceCommissioning.NodeId` defaults to `0` — no exception is thrown. The writer emits `[DeviceComissioning]` (one `m`); the reader also accepts `[DeviceCommissioning]`. Since v1.15.0 a readable `NodeID` outside 1–127 is kept in lenient mode and reported as `INVALID_NODE_ID` (validation reports it as well); `StrictParsing` throws `EdsParseException` with that code. Through v1.13.0 an out-of-range `NodeID` failed the read.
 
 ---
 
