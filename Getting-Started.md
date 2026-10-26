@@ -31,7 +31,7 @@ Install-Package EdsDcfNet
 | Scenario | Requirement |
 |----------|-------------|
 | **Consuming the NuGet package** | Any .NET Standard 2.0 compatible runtime:<br>• .NET Framework 4.6.1 or higher<br>• .NET Core 2.0 or higher<br>• .NET 5, 6, 7, 8, 9, 10<br>• Unity, Xamarin, Mono |
-| **Building from source** | .NET SDK 10.0+, C# 13.0 |
+| **Building from source** | .NET SDK 10.0.402 (see `global.json`), C# 13.0 |
 
 > **Strong naming (v1.13.0):** `EdsDcfNet.dll` is strong-named as of 1.13.0. The key is committed and public — it provides assembly identity only, not authenticity. On .NET (Core) 5+ nothing changes; .NET Framework consumers that referenced the previously unsigned assembly must **rebuild** against 1.13.0 (no source changes required).
 
@@ -249,9 +249,28 @@ CanOpenFile.Dcf.WriteFile(dcf, "updated.dcf", CanOpenWriteOptions.Validated);
 
 ---
 
+## Selecting Write Validation Rules (v1.16.0)
+
+```csharp
+using EdsDcfNet.Validation;
+
+var writeOptions = new CanOpenWriteOptions
+{
+    ValidateBeforeWrite = true,
+    ValidationOptions = CanOpenValidationOptions.Strict
+};
+CanOpenFile.Dcf.WriteFile(dcf, "checked.dcf", writeOptions);
+```
+
+`ValidationOptions` is only used when `ValidateBeforeWrite` is enabled. For checking raw EDS/DCF source before import, use `CanOpenIniValidator.ValidateFile` / `ValidateString`; see [[API Reference|API-Reference#raw-ini-validation-v1160]].
+
+For XDD/XDC device functions, LEDs, and module interfaces, see [[typed profile editing|Reading-and-Writing-XDD-XDC-Files#typed-device-and-module-profiles-v1160]].
+
+---
+
 ## Input Size Limits
 
-All read methods apply a default input size limit of **10 MB**. Override per operation with `CanOpenFileOptions`:
+All read methods apply a default input size limit of **10 MiB**. Override per operation with `CanOpenFileOptions`:
 
 ```csharp
 var xdd = CanOpenFile.Xdd.ReadFile(

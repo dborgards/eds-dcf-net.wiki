@@ -62,11 +62,14 @@ Static helper class (v1.13.0) exposing the CiA 301 (§7.4.7) data-type index con
 **`CanOpenFileOptions`**
 Shared read options for format entry points. Exposes `MaxInputSize` (default 10 MiB) to limit parser input and reduce denial-of-service risk from unexpectedly large payloads, `StrictParsing` (v1.12.0, default off) to fail fast with `EdsParseException` on tokens the lenient parser would silently coerce, and `Encoding` (v1.15.0, default `null`) for byte decoding of every format, with an ISO-8859-1 fallback for INI when unset.
 
+**`CanOpenIniValidator`**
+A raw-source validator for EDS and DCF (v1.16.0). `ValidateString` and `ValidateFile` return `IniValidationIssue` entries with source line, rule code, severity, and raw context. Complements model validation without repairing input. See [[API Reference|API-Reference#raw-ini-validation-v1160]].
+
 **`CanOpenValidationOptions`**
 Opt-in CiA 306 rule sets for `CanOpenFile.Validate` (v1.14.0 / v1.15.0): `CheckSubNumberCount`, `CheckValueRanges`, `RequireMandatoryEntries`, `CheckObjectListRanges`, `RequireIso646`, `CheckLineLength`, and `CheckObjectListEntries`. `Strict` enables all of them. The default options leave historic validation unchanged.
 
 **`CanOpenWriteOptions`**
-Optional write behavior for format entry point write methods. Set `ValidateBeforeWrite = true` (via `CanOpenWriteOptions.Validated`) to run model validation and throw `ModelValidationException` before serializing. `Encoding` (v1.15.0) selects the byte encoding; `NewLine` selects `"\n"` or `"\r\n"` (default `Environment.NewLine`).
+Optional write behavior for format entry point write methods. Set `ValidateBeforeWrite = true` (via `CanOpenWriteOptions.Validated`) to run model validation and throw `ModelValidationException` before serializing. `ValidationOptions` (v1.16.0) selects rule sets when `ValidateBeforeWrite` is enabled. `Encoding` (v1.15.0) selects the byte encoding; `NewLine` selects `"\n"` or `"\r\n"` (default `Environment.NewLine`).
 
 ---
 
@@ -183,7 +186,7 @@ An Object Dictionary object type (0x09) containing heterogeneous sub-objects (di
 An `OrderedStringDictionary` on a known section (`EdsFileInfo`, `DeviceInfo`, `DeviceCommissioning`, `Comments`, `DynamicChannels`, `CanOpenObject`, `CanOpenSubObject`, `NetworkTopology`, and others) holding keys the reader does not map, in file order (v1.15.0). Writers emit them after generated keys. A generated key wins.
 
 **Round-Trip Fidelity**
-The property that a file does not lose any information when read and written back unchanged. EdsDcfNet preserves unknown sections in `AdditionalSections` and, since v1.15.0, unmapped keys of known sections in `RemainingEntries` / `SectionRemainingEntries`. Additional sections and keys the reader saw are written in that order.
+Preservation of supported model data and retained source content across reading and writing; this does not imply byte-identical output. EdsDcfNet preserves unknown sections in `AdditionalSections` and, since v1.15.0, unmapped keys of known sections in `RemainingEntries` / `SectionRemainingEntries`. Additional sections and keys the reader saw are written in that order. Since v1.16.0, retained INI sections keep their position before the next generated source section, and XDD/XDC retains additional profiles, comments and processing instructions. See the format guides for limits.
 
 ---
 
@@ -228,7 +231,7 @@ A unique manufacturer identifier assigned by CiA to vendors. Used in the `[Devic
 A CiA 311 XML file that is the configured instance of an XDD for a specific network node. Contains an object dictionary with actual parameter values, commissioning data (node ID, baud rate), and an optional `ApplicationProcess` element. The XML equivalent of DCF.
 
 **`uniqueIDRef`**
-CiA 311 attribute on `CANopenObject` / `CANopenSubObject`, stored as `UniqueIdRef` (v1.15.0). The reader fills missing `dataType`, limits, `accessType`, `defaultValue`, and `ParameterName` from the referenced application-process parameter. An attribute present on the object wins. `variableRef` and `templateIDRef` are not followed.
+CiA 311 attribute on `CANopenObject` / `CANopenSubObject`, stored as `UniqueIdRef` (v1.15.0). The reader fills missing `dataType`, limits, `accessType`, `defaultValue`, and `ParameterName` from the referenced application-process parameter. An attribute present on the object wins. Since v1.16.0, scalar variable/member paths and template chains are followed; failed indirect resolution reports `XDD_UNRESOLVED_INDIRECT_UNIQUE_ID_REF` (strict mode throws).
 
 **`WriteException`**
 Abstract base class of `EdsWriteException`, `DcfWriteException`, `CpjWriteException`, `XddWriteException`, and `XdcWriteException`.

@@ -81,6 +81,16 @@ See [[API Reference|API-Reference#model-validation]] for the full rule set.
 
 ---
 
+### Validation findings (v1.16.0)
+
+Model `ValidationIssue` entries now expose `Severity` (`ValidationSeverity.Error` / `Warning`) as well as `Path`, `Message`, and nullable `Code`. Existing constructors produce `Error`; `ToString()` stays `Path: Message`. `EnsureValid` and validated writes throw for **any non-empty issue list**, including warnings.
+
+To select stricter model rules during a write, set both `ValidateBeforeWrite = true` and `ValidationOptions` on `CanOpenWriteOptions`. XDD/XDC writes also apply selected lexical XML checks (`XDD_LEXICAL_VALUE_INVALID`), so an invalid ID, language tag, enum, or numeric declaration can now block a validated write. This is not full XSD validation.
+
+For malformed source that cannot be represented in a model, `CanOpenIniValidator.ValidateString` / `ValidateFile` return line-aware `IniValidationIssue` findings rather than stopping at the first reader error. These have a separate severity enum (`IniValidationSeverity`) and `ToDisplayString()` formatter. See [[raw INI validation|API-Reference#raw-ini-validation-v1160]].
+
+---
+
 ### Typed Object Dictionary Conversion Errors
 
 Typed OD helpers (`GetParameterValueAsObject`, `GetParameterValue<T>`, typed `SetParameterValue`) and `CanOpenValueConverter` throw standard .NET exceptions rather than library-specific ones:
@@ -112,6 +122,29 @@ Each format has a dedicated write exception with an optional `SectionName`:
 | `XdcWriteException` | `CanOpenFile.Xdc` write methods |
 
 When a failure can be attributed to a concrete generated section or element, the exception contains a `SectionName` value (for example `DeviceInfo`, `Topology`, or `deviceCommissioning`).
+
+---
+
+### Read-only file destinations (v1.16.0)
+
+Public file writers report a read-only destination as their format write exception with an inner `UnauthorizedAccessException`. EDS/DCF/CPJ check before generating text; XML writers can construct the document first but reject the target before byte serialization, temporary-file creation, or truncation:
+
+```csharp
+try
+{
+    CanOpenFile.Dcf.WriteFile(dcf, "output.dcf");
+}
+catch (WriteException ex) when (ex.InnerException is UnauthorizedAccessException)
+{
+    Console.Error.WriteLine($"Destination is read-only or inaccessible: {ex.InnerException.Message}");
+}
+catch (WriteException ex)
+{
+    Console.Error.WriteLine($"Serialization or write failed: {ex.Message}");
+}
+```
+
+File replacement normally uses a temporary file, with an in-place fallback on some `netstandard2.0` hosts. See [[file-write guarantees|API-Reference#file-write-guarantees]] before relying on atomic replacement.
 
 ---
 
@@ -225,6 +258,8 @@ var eds = CanOpenFile.Eds.ReadFile(
 Strict parsing applies to reads through the `CanOpenFile` entry points (including legacy facade overloads that accept options). Direct `*Reader` APIs stay lenient — there is no public way to enable strict parsing on them.
 
 Full coverage list: duplicate keys within an INI section, malformed INI section headers (`INI_MALFORMED_SECTION_HEADER`), unknown boolean / present-flag / access-type tokens (INI and XDD/XML variants), XDD/XDC baud-rate strings (`100 Kbps` and `auto-baudRate` are known as of v1.15.0), EDS/DCF `FileVersion` / `FileRevision` tooling forms, missing XDD/XDC `index` / `objectType`, malformed XDD/DummyUsage keys, malformed XDD/XDC unsigned numeric attributes, and the numeric EDS/DCF keys listed under [[Migration Guide|Migration-Guide#behavior-changes-since-v1130]].
+
+Since v1.16.0, failed indirect XDD/XDC parameter chains report `XDD_UNRESOLVED_INDIRECT_UNIQUE_ID_REF` in lenient mode and throw in strict mode; valid scalar variable/member/template chains are resolved.
 
 XDD/XDC `fileVersion` is a free string and is not rejected in either mode (v1.15.0); the original text is kept in `FileVersionText`. Reserved `ObjFlags` bits and a `SupportedObjects` count that disagrees with its numbered entries are reported in both modes and do not throw (`INI_OBJ_FLAGS_RESERVED_BITS`, `INI_OBJECT_LIST_COUNT_MISMATCH`). A CPJ node-name key without `NodeXPresent` is reported as `CPJ_NODE_ENTRY_WITHOUT_PRESENT` and does not throw. An explicit `CanOpenFileOptions.Encoding` that hits invalid bytes throws `INVALID_ENCODED_BYTES` in both modes.
 

@@ -52,7 +52,7 @@ ElectronicDataSheet
 ├── Comments            — [Comments] section (optional)
 ├── SupportedModules    — [ModuleInfo] (optional, modular devices)
 ├── DynamicChannels     — [DynamicChannels] (optional, CiA 302-4)
-├── Tools               — [ToolInfo] sections (optional)
+├── Tools               — [Tools] and [ToolN] sections (optional)
 └── AdditionalSections  — all unknown/vendor-specific sections (preserved for round-trip fidelity)
 ```
 
@@ -184,7 +184,7 @@ foreach (var module in eds.SupportedModules)
 |--------|----------|
 | **Number formats** | Decimal (`42`), hexadecimal (`0x1A00`), octal (`0177`) all supported |
 | **$NODEID formulas** | Stored as-is in EDS; evaluated during `ConvertToDcf` |
-| **Unknown sections** | Preserved in `AdditionalSections` — no data loss |
+| **Unknown sections** | Preserved in `AdditionalSections`; since v1.16.0, placed before the next generated section from the source. Trailing/new sections follow generated content |
 | **CompactSubObj** | Compact sub-object definitions are expanded into individual sub-objects synthesized from the parent template (v1.12.0) |
 | **FileInfo section** | Optional — if missing, `FileInfo` properties have default values |
 | **FileVersion / FileRevision** | Parsed as decimal like XDD — zero-padded values such as `010` parse as `10` (v1.12.0) |
@@ -224,6 +224,16 @@ catch (FileNotFoundException ex)
 See [[Error Handling|Error-Handling]] for the full error handling guide.
 
 ---
+
+## Round-trip details and tools (v1.16.0)
+
+`AdditionalSections` preserves reader ordering of sections and their keys. A retained section is written before the next generated section it preceded in the source. Removed sections are skipped; new sections follow generated content. Removing and re-adding the same name restores its reader position. This is structural preservation: INI comments, whitespace, and original numeric spellings are not generally reproduced.
+
+`CanOpenSubObject.ObjFlags` is now populated from sub-index `ObjFlags`, including module fixed sub-objects, rather than leaving it in `RemainingEntries`. Malformed numeric values use the usual lenient diagnostic / strict exception behavior. INI writes emit the mapped flags; validated writes report reserved bits 2..31 on both objects and sub-objects.
+
+`[Tools] Items` accepts an Unsigned32 count instead of an Unsigned8. The reader visits existing canonical `[ToolN]` sections with decimal `N` from 1 through `Items`, sorted numerically. `[Tool256]` is supported; zero-padded `[Tool0256]` remains unparsed and preserved. Missing tool sections are not synthesized. The writer regenerates `Items` from the loaded tools and writes sequential `[ToolN]` sections. Unmapped keys remain available for round-trip.
+
+For line-aware source checking before import, use [[raw INI validation|API-Reference#raw-ini-validation-v1160]].
 
 ## Dynamic channels (v1.15.0)
 

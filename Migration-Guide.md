@@ -6,7 +6,7 @@ This page helps you migrate from legacy `CanOpenFile` facade methods to the cano
 
 ## Upgrading to Newer Versions
 
-No code changes are required when upgrading from v1.9.x → v1.13.0 — all additions in that range are additive. v1.14.0 and v1.15.0 add API as well, and a few reads and writes behave differently; see [Behavior changes since v1.13.0](#behavior-changes-since-v1130) below. Highlights you can adopt:
+No code changes are required when upgrading from v1.9.x → v1.13.0 — all additions in that range are additive. v1.14.0 through v1.16.0 add API as well, and a few reads and writes behave differently; see [Behavior changes since v1.13.0](#behavior-changes-since-v1130) below. Highlights you can adopt:
 
 | Version | What was added |
 |---------|----------------|
@@ -15,10 +15,24 @@ No code changes are required when upgrading from v1.9.x → v1.13.0 — all addi
 | **v1.13.0** | `Read*WithDiagnostics` parse-diagnostics channel; `CanOpenDataType` / `CanOpenObjectType` metadata constants; strong-named assembly; `EdsParseException.Code` |
 | **v1.14.0** | `CanOpenValidationOptions` (`CheckSubNumberCount`, `CheckValueRanges`, `RequireMandatoryEntries`, `Strict`); `CanOpenFile.Validate` / `ValidateAsync` overloads that take those options. Default validation is unchanged. |
 | **v1.15.0** | `CanOpenFileOptions.Encoding`, `CanOpenWriteOptions.Encoding`, `CanOpenWriteOptions.NewLine`; further opt-in validation flags (`CheckObjectListRanges`, `RequireIso646`, `CheckLineLength`, `CheckObjectListEntries`); `RemainingEntries`, `SectionRemainingEntries`, `FileVersionText`, `PPOffsetAddressDifference`, `UniqueIdRef`, `OrderNumbers`, `Versions`, `BaudRate100`, `AutoBaudRate`, and the XDD feature flags on `DeviceInfo` |
+| **v1.16.0** | `CanOpenWriteOptions.ValidationOptions`, `ValidationIssue.Severity`, raw `CanOpenIniValidator` API; typed `DeviceManager`, `DeviceFunctions`, `NetworkModuleManagement`; `ApVariableRef.MemberRefs`, `ApParameterTemplate.TemplateIdRef` |
 
 > **Strong naming (v1.13.0):** if you consume EdsDcfNet on **.NET Framework** and upgrade to 1.13.0 or later, **rebuild** your project against the new package — the assembly identity changed from unsigned to strong-named. No source changes are required. On .NET (Core) 5+ nothing changes.
 
 See the [CHANGELOG](https://github.com/dborgards/eds-dcf-net/blob/main/CHANGELOG.md) for the full release notes.
+
+### Behavior changes in v1.16.0
+
+- **Indirect XDD/XDC references are resolved.** `variableRef`, parameter/allowed-values templates, and scalar member paths can now fill missing OD metadata. An invalid, cyclic, ambiguous, or non-scalar indirect chain reports `XDD_UNRESOLVED_INDIRECT_UNIQUE_ID_REF`; strict reads throw. The old `XDD_UNIQUE_ID_REF_INDIRECT` constant remains for compatibility and is no longer emitted.
+- **Validated XML writes check more lexical values**, including IDs/IDREFs, language tags, enumerations, and array bounds. Invalid values can now block a validated write (`XDD_LEXICAL_VALUE_INVALID`). These checks are a subset of XSD validation.
+- **Sub-object `ObjFlags` is mapped** on EDS/DCF reads, including module fixed sub-objects, and on XDD/XDC reads. INI code should use `CanOpenSubObject.ObjFlags` rather than a preserved `RemainingEntries["ObjFlags"]` key.
+- **Retained INI sections keep relative placement** before the next generated source section. CPJ topologies keep their original names; newly constructed topologies receive unused generated names. DCF compact value/denotation lists for objects without sub-objects stay in `AdditionalSections` with `INI_ORPHAN_COMPANION_SECTION`.
+- **XDD/XDC retains additional profiles, comments and processing instructions**, plus independent device/network file metadata. Array-member projection no longer treats a whole-array composite initializer as a scalar default.
+- **Read-only file targets are rejected** with an inner `UnauthorizedAccessException` on the format write exception. EDS/DCF/CPJ check before text generation; XML writers check before byte serialization. `[Tools] Items` is no longer limited to 255; only existing canonical `[ToolN]` sections within the Unsigned32 count are visited.
+
+The opt-in `RequireIso646` and `CheckLineLength` findings now carry `ValidationSeverity.Warning`. They still block `EnsureValid` and validated writes, which reject any non-empty issue list.
+
+New write validation options take effect only with `ValidateBeforeWrite = true`. Existing `CanOpenWriteOptions.Validated` still selects default rules; XDD/XDC writes skip INI-only text/list checks even when given `CanOpenValidationOptions.Strict`.
 
 ### Behavior changes since v1.13.0
 
@@ -35,7 +49,7 @@ These are the places where the same call produces a different result after upgra
 - **`ConvertToDcf` description** is `DCF generated from EDS` when `FileInfo.FileName` is missing or whitespace, and `DCF generated from {FileName}` otherwise (the file name is trimmed).
 - **XDD/XDC `fileVersion`** is a free string. Strict mode no longer rejects non-numeric text; the original is kept in `FileVersionText` and reported (`XDD_FILE_VERSION_MAJOR_MINOR` or `XDD_FILE_VERSION_NOT_NUMERIC`). `100 Kbps` and `auto-baudRate` are known baud rates. `nodeID` accepts the `xsd:unsignedByte` lexical space (surrounding whitespace and a leading `+`). `actualBaudRate` `100 Kbps` sets `Baudrate` to 100.
 - **CPJ `NodeXPresent`** values other than `0x00` / `0x01` (and the aliases `0`, `1`, `true`, `false`, `yes`, `no`, `0x0`, `0x1`) are reserved: lenient mode treats them as not present and reports `CPJ_RESERVED_NODE_PRESENT`; strict mode throws. `Nodes` without a `0x` prefix is reported as `CPJ_NODES_NOT_HEX` (strict: throw).
-- **File writes are atomic**, and a null model throws `ArgumentNullException` instead of a format write exception. Unix modes of an existing file are preserved, and symbolic links are followed. An explicit `Encoding` no longer turns invalid bytes into U+FFFD. INI section names, keys, and values that cannot round-trip are rejected on every EDS/DCF/CPJ write.
+- **File writes normally use a temporary file and replacement** (see [[runtime and filesystem limits|API-Reference#file-write-guarantees]]), and a null model throws `ArgumentNullException` instead of a format write exception. Unix modes of an existing file are preserved, and symbolic links are followed. An explicit `Encoding` no longer turns invalid bytes into U+FFFD. INI section names, keys, and values that cannot round-trip are rejected on every EDS/DCF/CPJ write.
 - **EDS/DCF file times** read from XDD (`xsd:time`) are written as `hh:mmAM/PM`. A value that is neither form is written unchanged; a validated EDS/DCF write reports `INI_FILE_TIME_INVALID`.
 
 ---
@@ -59,7 +73,7 @@ These entry points provide:
 - **Stream and async overloads** — without adding more facade methods
 - **Consistent naming** — `ReadFile`, `WriteFile`, `ReadString`, `WriteToString`, etc.
 
-Legacy `Read*` / `Write*` / `EdsToDcf` facade methods remain for backward compatibility and delegate to the same implementation. Overloads that only supply default parameters are marked `[Obsolete]` (advisory) and will be removed in a future major release.
+Legacy `Read*` / `Write*` / `EdsToDcf` facade methods remain for backward compatibility and delegate to the same implementation. All legacy `Read*` / `Write*` overloads are marked `[Obsolete]` (advisory), including options, stream, and async overloads. They remain available until a future major release. The `EdsToDcf` overload taking an explicit `DateTime timestamp` is intentionally retained without `[Obsolete]`; prefer `Eds.ConvertToDcf` for new code. `Validate`, `EnsureValid`, and their async methods remain current API.
 
 ---
 
@@ -179,5 +193,5 @@ Stream overloads do **not** dispose input or output streams — the caller owns 
 
 - [[Getting Started|Getting-Started]]
 - [[API Reference|API-Reference]]
-- [[Error Handling|Error-Handling#model-validation]]
+- [[Model Validation|API-Reference#model-validation]]
 - [CHANGELOG v1.9.0](https://github.com/dborgards/eds-dcf-net/releases/tag/v1.9.0)

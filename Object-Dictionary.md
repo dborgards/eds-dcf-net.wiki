@@ -364,6 +364,20 @@ CanOpenFile.Dcf.WriteFile(dcf, "device_modified.dcf");
 
 ---
 
+## Sub-object flags (v1.16.0)
+
+`CanOpenSubObject.ObjFlags` is read and written for EDS/DCF sub-index sections (including module fixed sub-objects) and XDD/XDC `CANopenSubObject` elements. Change this typed property rather than `RemainingEntries["ObjFlags"]`.
+
+```csharp
+// Bit 0 refuses writing on download; bit 1 refuses reading on scan.
+var sub = dcf.ObjectDictionary.Objects[0x1800].SubObjects[0x01];
+sub.ObjFlags = 0x01;
+```
+
+Validated EDS/DCF writes reject reserved bits 2..31 (`INI_OBJ_FLAGS_RESERVED_BITS`). XDD/XDC defines bit 2 as taking effect after reset and reserves bits 3..31 (`XDD_OBJ_FLAGS_RESERVED_BITS`). XML uses hexadecimal digits without a `0x` prefix. An even-length XML value exceeding `uint` is retained while the numeric property stays unchanged and reported as `XDD_OBJ_FLAGS_EXCEEDS_UINT32`.
+
+---
+
 ## See Also
 
 - [[Reading EDS Files|Reading-EDS-Files]]

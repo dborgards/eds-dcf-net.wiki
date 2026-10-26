@@ -207,6 +207,12 @@ catch (DcfWriteException ex)
 
 ---
 
+## Compact-list preservation (v1.16.0)
+
+`[xxxxValue]` and `[xxxxDenotation]` lists are applied to objects with loaded sub-objects. If the target object has no sub-objects, the entire unapplied list section is kept in `AdditionalSections` and reported as `INI_ORPHAN_COMPANION_SECTION`, so its count and values survive a write. Retained sections keep their position relative to the following generated source section. Sub-index `ObjFlags` now populates `CanOpenSubObject.ObjFlags`, including module fixed sub-objects.
+
+To select stricter checks during a write, set both `ValidateBeforeWrite = true` and `ValidationOptions` on `CanOpenWriteOptions`; see [[API Reference|API-Reference#selecting-rules-for-a-validated-write-v1160]].
+
 ## See Also
 
 - [[Reading EDS Files|Reading-EDS-Files]]

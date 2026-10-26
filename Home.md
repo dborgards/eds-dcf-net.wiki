@@ -1,8 +1,8 @@
 # EdsDcfNet Wiki
 
-**EdsDcfNet** is a comprehensive, zero-dependency C# .NET library for reading and writing CANopen device description files according to **CiA DS 306 v1.4** and **CiA 311**.
+**EdsDcfNet** is a zero-dependency C# .NET library for reading and writing CANopen device description files. It supports a documented subset of **CiA 306-1 v1.4.0**, **CiA 306-3**, and **CiA 311 v1.1.0**; this is not a full-conformance claim.
 
-> Wiki documentation aligned with **v1.15.0** (October 2026). v1.14.0 (September 2026) is included; it was not covered by the previous wiki update.
+> Wiki documentation aligned with **v1.16.0**, released October 25, 2026. Verified against `main` and tag `v1.16.0` at [`4a61bfc`](https://github.com/dborgards/eds-dcf-net/commit/4a61bfccbdc212d19676261d02500e11adf65420).
 
 [![NuGet Version](https://img.shields.io/nuget/v/EdsDcfNet)](https://www.nuget.org/packages/EdsDcfNet)
 [![Build Status](https://github.com/dborgards/eds-dcf-net/actions/workflows/build.yml/badge.svg)](https://github.com/dborgards/eds-dcf-net/actions/workflows/build.yml)
@@ -24,16 +24,25 @@ CANopen is a communication protocol for industrial automation systems. Every CAN
 
 EdsDcfNet lets you read, write, create, and convert all five file formats from C# with a simple, intuitive API. The Object Dictionary is a first-class, editable model — not limited to file conversion.
 
+### What's New in v1.16.0
+
+- **Typed XDD/XDC profiles** — edit `DeviceManager`, `DeviceFunctions`, and `NetworkModuleManagement` on EDS/DCF models, including characteristics, standards, pictures, dictionaries, LEDs, and module interfaces/ranges. These are live typed views over preserved XML. See [[Reading and Writing XDD/XDC Files|Reading-and-Writing-XDD-XDC-Files#typed-device-and-module-profiles-v1160]].
+- **Indirect parameter references** — `uniqueIDRef` now resolves parameter/allowed-values templates, nested function-instance variables, and scalar structure/array member paths. Unresolvable or ambiguous chains report `XDD_UNRESOLVED_INDIRECT_UNIQUE_ID_REF` in lenient mode and throw in strict mode. See [[XDD/XDC references|Reading-and-Writing-XDD-XDC-Files#uniqueidref-v1150]].
+- **Validation APIs** — `CanOpenWriteOptions.ValidationOptions` selects opt-in checks for validated writes. `ValidationIssue.Severity` adds `Error` / `Warning`. `CanOpenIniValidator.ValidateString` / `ValidateFile` validate raw EDS/DCF source with line-aware findings. See [[API Reference|API-Reference#raw-ini-validation-v1160]].
+- **Round-trip preservation** — retained INI sections return before the next generated section they preceded in the source; CPJ topology section names survive round-trip. Unapplied DCF compact lists, additional XML profiles, comments, processing instructions, and separate network-profile file metadata are preserved. See the format guides for boundaries.
+- **Flags and XML checks** — sub-object `ObjFlags` is read and written in INI and XML. Validated XDD/XDC writes check XML lexical values, including IDs, references, language tags, enumerations, and numeric declarations, without running a full XSD validator.
+- **File writes and tools** — read-only destinations are rejected before writing, with an inner `UnauthorizedAccessException` on the format write exception. `[Tools] Items` accepts an Unsigned32 count and loads existing `[ToolN]` sections in numeric order, including numbers above 255. File-write atomicity depends on the runtime and filesystem; see [[API Reference|API-Reference#file-write-guarantees]].
+
 ### What's New in v1.15.0
 
 - **Encoding** — `CanOpenFileOptions.Encoding` and `CanOpenWriteOptions.Encoding` cover EDS, DCF, CPJ, XDD, and XDC. The default write is still UTF-8 without a BOM. An INI read with `Encoding` left unset tries strict UTF-8 and, when that fails, decodes the same bytes as ISO-8859-1 and reports `INI_DECODED_AS_ISO_8859_1`. XDD/XDC follow a byte-order mark, otherwise the encoding named by the XML declaration, otherwise UTF-8. An explicit encoding does not fall back to ISO-8859-1; invalid bytes fail the read with `EdsParseException` and code `INVALID_ENCODED_BYTES` in both lenient and strict mode. String overloads ignore the read encoding. See [[API Reference|API-Reference#options-types]].
 - **Line endings** — `CanOpenWriteOptions.NewLine` accepts only `"\n"` and `"\r\n"`. Any other value throws `ArgumentException` when the property is set. The default remains `Environment.NewLine`.
-- **Unknown keys on round-trip** — a key inside a known section that the reader does not map is kept, in file order, on that object's `RemainingEntries` (`OrderedStringDictionary`). Sections that have no object of their own (object lists, `[DummyUsage]`, `[Tools]`, module sections, compact name/value lists, and sections the reader does not load) go in `SectionRemainingEntries`. Writers emit those entries after the keys they generate; a generated key wins. An object section that is not in the object lists is preserved and reported as `INI_UNLISTED_OBJECT_SECTION`. See [[Reading EDS Files|Reading-EDS-Files#parsing-details]].
+- **Unknown keys on round-trip** — a key inside a known section that the reader does not map is kept, in file order, on that object's `RemainingEntries` (`OrderedStringDictionary`). Sections that have no object of their own (object lists, `[DummyUsage]`, `[Tools]`, module sections, and compact name/value lists) use `SectionRemainingEntries`; wholly unparsed sections stay in `AdditionalSections`. Writers emit those entries after the keys they generate; a generated key wins. An object section that is not in the object lists is preserved and reported as `INI_UNLISTED_OBJECT_SECTION`. See [[Reading EDS Files|Reading-EDS-Files#parsing-details]].
 - **`PPOffset` and XDD dynamic channels** — `DynamicChannelSegment.PPOffsetAddressDifference` (`uint?`) holds the optional CiA 306-3 address difference (`PPOffset = offset, addressDifference`). XDD/XDC ignore that second value. `maxNumber` and `bitAlignment` map to `MaxNumber` and `BitAlignment`. See [[Reading EDS Files|Reading-EDS-Files#dynamic-channels-v1150]].
 - **Opt-in validation** — `CanOpenValidationOptions` adds `CheckObjectListRanges`, `RequireIso646`, `CheckLineLength`, and `CheckObjectListEntries` on top of the v1.14.0 sets. `CanOpenValidationOptions.Strict` turns every set on. Default `Validate` and `CanOpenWriteOptions.Validated` keep the historic checks. See [[API Reference|API-Reference#model-validation]].
 - **XDD/XDC model** — `EdsFileInfo.FileVersionText` keeps a free-form `fileVersion`. `BaudRates` adds `BaudRate100` (`100 Kbps`) and `AutoBaudRate`. `DeviceInfo.OrderNumbers` (`DeviceOrderNumber`) and `Versions` (`DeviceVersion` / `DeviceVersionType`) round-trip order numbers and SW/FW/HW versions. CANopen feature flags on `DeviceInfo`: `SelfStartingDevice`, `SdoRequestingDevice`, `FlyingMaster`, `SdoManager`, `ConfigurationManager`, `LayerSettingServiceMaster`. `CanOpenObject.UniqueIdRef` and `CanOpenSubObject.UniqueIdRef` are filled from the referenced application-process parameter when the object omits the attribute, and the reference is written back. The reader lists 1018h in `MandatoryObjects`. See [[Reading and Writing XDD/XDC Files|Reading-and-Writing-XDD-XDC-Files]].
 - **CPJ topology** — `NetworkTopology.RemainingEntries` keeps unknown topology keys and `NodeXName` / `NodeXRefd` / `NodeXDCFName` entries that have no loaded `NodeXPresent` (diagnostic `CPJ_NODE_ENTRY_WITHOUT_PRESENT`; strict mode does not throw). `Nodes` is hexadecimal. Reserved `NodeXPresent` values are reported as `CPJ_RESERVED_NODE_PRESENT`. See [[Working with CPJ Files|Working-with-CPJ-Files]].
-- **Writes** — `WriteFile` / `WriteFileAsync` replace the target atomically. A null model throws `ArgumentNullException`. On Unix the existing file mode is kept, and a symbolic link is written through to its target. INI writers reject text that would not survive a read-back (C0 controls, a tab outside a value, leading or trailing whitespace, and the separators `=`, `[`, `]`, or a key that starts with `;`) by throwing the format's write exception. Those exceptions share the `WriteException` base.
+- **Writes** — `WriteFile` / `WriteFileAsync` normally serialize to a temporary file and then replace the target; see [[file-write guarantees|API-Reference#file-write-guarantees]] for runtime and filesystem limits. A null model throws `ArgumentNullException`. On Unix the existing file mode is kept, and a symbolic link is written through to its target. INI writers reject text that would not survive a read-back (C0 controls, a tab outside a value, leading or trailing whitespace, and the separators `=`, `[`, `]`, or a key that starts with `;`) by throwing the format's write exception. Those exceptions share the `WriteException` base.
 - **EDS → DCF** — when `FileInfo.FileName` is missing or whitespace, `ConvertToDcf` sets `Description` to `DCF generated from EDS` (otherwise `DCF generated from {FileName}`). Typed `OCTET_STRING` values are formatted as hex bytes without a `0x` prefix; an empty `byte[]` is still `"0x"`. See [[EDS to DCF Conversion|EDS-to-DCF-Conversion]].
 
 ### What's New in v1.14.0
@@ -47,7 +56,7 @@ EdsDcfNet lets you read, write, create, and convert all five file formats from C
 ### What's New in v1.13.0
 
 - **Parse diagnostics channel** — `Read*WithDiagnostics` methods return the parsed model *and* every lenient-mode repair as a `ParseDiagnostic` (stable machine-readable codes, severity, path, line, raw vs. coerced value). Ideal for import UIs and device-file validators. See [[Error Handling|Error-Handling#parse-diagnostics-v1130]].
-- **`CanOpenDataType` metadata API** — CiA 301 data-type index constants plus `TryGetBitLength`, `IsSigned` / `IsUnsigned`, `IsStandardType`, and `GetName`; `CanOpenObjectType` object-type constants are now public too. See [[API Reference|API-Reference#data-type-metadata-canopendatatype]].
+- **`CanOpenDataType` metadata API** — CiA 301 data-type index constants plus `TryGetBitLength`, `IsSigned` / `IsUnsigned`, `IsStandardType`, and `GetName`; `CanOpenObjectType` object-type constants are now public too. See [[API Reference|API-Reference#data-type-metadata-canopendatatype-v1130]].
 - **Strong-named assembly** — `EdsDcfNet.dll` is strong-named as of 1.13.0. .NET (Core) 5+ consumers: no change. .NET Framework consumers: rebuild against 1.13.0 (no source changes required).
 - **Thread-safety contract** — format entry points are safe for concurrent use; models remain mutable and per-thread. See [[API Reference|API-Reference#thread-safety]].
 - `EdsParseException` now carries a stable, machine-readable `Code` matching the diagnostic codes.
@@ -77,11 +86,13 @@ Earlier highlights: **v1.13.0** added the parse-diagnostics channel, `CanOpenDat
 | Encoding and NewLine (v1.15) | `CanOpenFileOptions.Encoding`, `CanOpenWriteOptions.Encoding`, `CanOpenWriteOptions.NewLine` |
 | Unknown-key round-trip (v1.15) | `RemainingEntries` and `SectionRemainingEntries` |
 | Opt-in CiA 306 validation (v1.14–v1.15) | `CanOpenValidationOptions` rule sets, including `Strict` |
-| Typed ApplicationProcess | Full programmatic access to CiA 311 §6.4.5 parameters |
+| Typed ApplicationProcess | Programmatic access to CiA 311 §6.4.5 parameters and indirect references |
+| Typed XDD profiles (v1.16) | Device functions, indicators, and device/network module management |
+| Raw INI validation (v1.16) | Line-aware EDS/DCF source checks through `CanOpenIniValidator` |
 | Modular Devices | Bus couplers with pluggable I/O modules |
 | Zero Dependencies | No external NuGet packages required |
 | .NET Standard 2.0 | Runs on .NET Framework 4.6.1+, .NET Core 2.0+, Unity, Xamarin |
-| CiA DS 306 v1.4 / CiA 311 v1.1 | Implemented according to the official specifications |
+| CiA 306 / CiA 311 subset | Documented support, with schema checks in the test suite |
 
 ---
 
@@ -151,7 +162,7 @@ Or via NuGet Package Manager: search for **EdsDcfNet**.
 | Scenario | Requirement |
 |----------|-------------|
 | Using the NuGet package | .NET Standard 2.0 compatible runtime (.NET Framework 4.6.1+, .NET Core 2.0+, .NET 5+, Unity, Xamarin) |
-| Building from source | .NET SDK 10.0+, C# 13.0 |
+| Building from source | .NET SDK 10.0.402 (see `global.json`), C# 13.0 |
 
 ---
 

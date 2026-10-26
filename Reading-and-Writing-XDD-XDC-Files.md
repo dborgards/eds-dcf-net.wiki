@@ -24,7 +24,7 @@ string content = File.ReadAllText("device.xdd");
 var xdd = CanOpenFile.Xdd.ReadString(content);
 ```
 
-`Xdd.ReadFile` returns an `ElectronicDataSheet` — the same model used for EDS files. All device info, object dictionary, and modular device properties are populated exactly as with EDS.
+`Xdd.ReadFile` returns an `ElectronicDataSheet` — the same model used for EDS files. It exposes the shared device info and object dictionary, plus XDD-specific application-process and profile content. INI and XML modular-device descriptions have different models; XML profile module management is described below.
 
 ---
 
@@ -183,6 +183,63 @@ if (xdd.ApplicationProcess is { } ap)
 
 ---
 
+## Typed device and module profiles (v1.16.0)
+
+`ElectronicDataSheet` and `DeviceConfigurationFile` expose three additional profile properties in `EdsDcfNet.Models`:
+
+| Property | Type | Content |
+|----------|------|---------|
+| `DeviceManager` | `XddDeviceManager?` | Device-profile LEDs, combined states, and device-side module management |
+| `DeviceFunctions` | `ICollection<XddDeviceFunction>` | Characteristics, standards, pictures, and dictionaries |
+| `NetworkModuleManagement` | `XddNetworkModuleManagement?` | Communication-profile module interfaces and OD allocation ranges |
+
+These are live typed views over retained XML: editing them changes the next XDD/XDC write while keeping surrounding unknown attributes, elements, and comments. Reading an absent optional property does not create it. EDS/DCF INI writers do not emit these profiles. `ConvertToDcf` deep-copies them, so XDD → XDC conversion can retain and independently edit the content.
+
+```csharp
+using EdsDcfNet;
+using EdsDcfNet.Models;
+using System.Linq;
+
+var xdd = CanOpenFile.Xdd.ReadFile("device.xdd");
+foreach (var function in xdd.DeviceFunctions)
+    foreach (var group in function.CharacteristicsLists)
+        foreach (var characteristic in group.Characteristics)
+            foreach (var name in characteristic.Name.Items)
+                Console.WriteLine(name.Value);
+
+// Replace the function descriptions with one technical characteristic.
+xdd.DeviceFunctions.Clear();
+var voltage = new XddDeviceFunction();
+var entry = voltage.CharacteristicsLists.Single().Characteristics.Single();
+entry.Name.Items.Clear();
+entry.Name.Add("Supply voltage", "en");
+entry.Contents.Clear();
+var content = new XddTextGroup();
+content.Add("24 V", "en");
+entry.Contents.Add(content);
+xdd.DeviceFunctions.Add(voltage);
+CanOpenFile.Xdd.WriteFile(xdd, "device_updated.xdd");
+```
+
+A new `XddDeviceFunction` starts with one characteristics group and one empty characteristic. Supply the identifying text and values before writing. `XddTextGroup.Items` contains `XddText` entries; `Add(text, language, kind)` is a convenience for labels/descriptions. `XddTextKind` also supports `LabelReference` / `DescriptionReference` with `DictionaryId`, `TextId`, and resource `Value`.
+
+| Model | Main properties |
+|-------|-----------------|
+| `XddDeviceFunction` | `CharacteristicsLists`, `Standards`, `Pictures`, `Dictionaries` |
+| `XddCharacteristicsList` / `XddCharacteristic` | Optional `Category`, `Characteristics`; `Name` and `Contents` text groups |
+| `XddStandardCompliance` | `Name`, `Range` (`International` / `Internal`), `Texts` |
+| `XddPicture` / `XddTextResource` | Picture `Uri`, optional `Number`, `Texts`; dictionary `Language`, `Id`, `Uri` |
+| `XddDeviceManager` | `Indicators`, `CombinedStates`, optional `ModuleManagement` |
+| `XddLed` / `XddLedState` | LED `Colors`, optional `Type`, `Texts`, `States`; state `Id`, `State`, `Color`, optional `FlashingPeriod`, `ImpulseWidth`, `NumberOfImpulses`, `Texts` |
+| `XddCombinedState` | `Texts`, `StateReferences` |
+| `XddDeviceModuleManagement` | `Interfaces` or one `Module` (`XddDeviceModuleReference`) |
+| `XddDeviceModuleInterface` | `Id`, `MaxChildren`, `UnusedSlots`, `MultipleChildren`, `Texts`, `SearchPath`, `ModuleTypes`, `ConnectedModuleIds` |
+| `XddNetworkModuleManagement` | `Interfaces` or one `Module` (`XddNetworkModuleReference`) |
+| `XddNetworkModuleInterface` | `InterfaceReference`, `Addressing` (`Auto` / `Manual`), `Ranges` |
+| `XddModuleRange` | `Name`, `ModuleType`, hexadecimal `BaseIndex`, `MaximumIndex`, optional `MaximumSubIndex`, `SortMode`, `SortNumber`, optional `SortStep` |
+
+Module management uses a schema choice: adding the first interface replaces a single-module declaration; assigning a non-null `Module` replaces the interface list. Typed collections support enumeration, `Add`, `Remove`, and `Clear`; they are `ICollection<T>`, not indexed lists. To move XML-backed content between documents, use an independent model copy; adding an already attached item can move its underlying XML node.
+
 ## ApplicationProcess Model Reference
 
 ### `ApplicationProcess`
@@ -214,7 +271,9 @@ if (xdd.ApplicationProcess is { } ap)
 | `AllowedValues` | `ApAllowedValues?` | Allowed values and/or ranges |
 | `Unit` | `ApUnit?` | Engineering unit |
 | `Properties` | `List<ApProperty>` | Vendor-specific additional properties |
-| `VariableRefs` | `List<ApVariableRef>` | References to interface variables |
+| `VariableRefs` | `List<ApVariableRef>` | References to interface variables; scalar member paths resolved since v1.16.0 |
+| `TemplateIdRef` | `string?` | Parameter-template reference |
+| `AccessList` | `string?` | Additional access modes as space-separated tokens |
 
 ### `ApLabelGroup`
 
@@ -247,7 +306,7 @@ if (xdd.ApplicationProcess is { } ap)
 | Object Dictionary | Yes | Yes |
 | DeviceCommissioning | DCF only | XDC only |
 | `ApplicationProcess` | Not present | Optional (§6.4.5) |
-| Schema validation | n/a | XSD-based |
+| Schema validation | n/a | Output tested against CiA 311 XSD; reads and writes do not automatically run full XSD validation |
 | Round-trip | `AdditionalSections` plus `RemainingEntries` | Modelled elements, plus unmodelled content written back in the namespaces the CiA 311 schema requires |
 
 ---
@@ -297,13 +356,23 @@ Feature flags that have no EDS/DCF key, all on `DeviceInfo`: `SelfStartingDevice
 
 The reader places object 1018h in `MandatoryObjects`, consistent with `CanOpenValidationOptions.RequireMandatoryEntries`.
 
-File times are written as `xsd:time`. A required attribute that the model cannot fill (for example an empty `fileCreationDate`) is omitted; a validated XDD/XDC write reports `XDD_FILE_CREATION_DATE_MISSING`, `XDD_FILE_DATE_INVALID`, or `XDD_FILE_TIME_INVALID`. `objFlags` is four-digit `xsd:hexBinary` (bits 0..2 defined, bits 3..31 reserved: `XDD_OBJ_FLAGS_RESERVED_BITS`).
+File times are written as `xsd:time`. A required attribute that the model cannot fill (for example an empty `fileCreationDate`) is omitted; a validated XDD/XDC write reports `XDD_FILE_CREATION_DATE_MISSING`, `XDD_FILE_DATE_INVALID`, or `XDD_FILE_TIME_INVALID`. `objFlags` is `xsd:hexBinary`, normally emitted with at least four hex digits (bits 0..2 defined, bits 3..31 reserved: `XDD_OBJ_FLAGS_RESERVED_BITS`). Since v1.16.0, object and sub-object flags are mapped alike. Even-length hex text too large for `uint` stays preserved while `ObjFlags` is unchanged (`XDD_OBJ_FLAGS_EXCEEDS_UINT32`); odd-length input is tolerated only in lenient mode, and signs or `0x` prefixes are invalid.
 
 ## `uniqueIDRef` (v1.15.0)
 
-`CanOpenObject.UniqueIdRef` and `CanOpenSubObject.UniqueIdRef` hold the CiA 311 `uniqueIDRef`. When the object omits `dataType`, `lowLimit`, `highLimit`, `accessType`, or `defaultValue`, the reader fills them from the referenced `ApplicationProcess` parameter: a direct simple type or `dataTypeIDRef`, `access`, `defaultValue`, one unambiguous `allowedValues` range, and `label` for `ParameterName` only when `name` is missing. An attribute that is present on the object wins. `noAccess` is not copied onto `AccessType`. `variableRef` and `templateIDRef` are reported (`XDD_UNIQUE_ID_REF_INDIRECT`) and not followed. A reference that does not match a parameter is `XDD_UNRESOLVED_UNIQUE_ID_REF`.
+`CanOpenObject.UniqueIdRef` and `CanOpenSubObject.UniqueIdRef` hold the CiA 311 `uniqueIDRef`. When the object omits `dataType`, `lowLimit`, `highLimit`, `accessType`, or `defaultValue`, the reader fills them from the referenced `ApplicationProcess` parameter: a direct simple type or `dataTypeIDRef`, `access`, `defaultValue`, one unambiguous `allowedValues` range, and `label` for `ParameterName` only when `name` is missing. An attribute that is present on the object wins. `noAccess` is not copied onto `AccessType`. Since v1.16.0, indirect `variableRef` and `templateIDRef` chains are followed as described below. A reference that does not match a parameter is `XDD_UNRESOLVED_UNIQUE_ID_REF`.
 
 The writer emits `uniqueIDRef` again only while a parameter with that id still exists. While the reference is emitted, `dataType`, limits, `accessType`, and `defaultValue` are omitted when they still match that parameter.
+
+### Indirect references (v1.16.0)
+
+Resolution follows nested function-instance paths to interface variables, parameter-template chains, and allowed-values templates. `ApParameterTemplate.TemplateIdRef` links templates. `ApVariableRef.MemberRefs` is the ordered `ObservableCollection<ApMemberRef>` path through structure members (`UniqueIdRef`) and array elements (`Index`, `long?`). The older `MemberRef` property remains an alias for the last path segment; assigning it replaces that segment, and assigning `null` clears the path.
+
+Object attributes still take precedence. A parameter's direct type takes precedence over an indirect type. An interface variable's default/range takes precedence over the parameter's; parameter values and nearer templates take precedence over more distant template values. Declaration/component initial values can provide a scalar default when no explicit default is available.
+
+Projection requires a single scalar target. Whole arrays/structures, multiple packed variables, ambiguous IDs, invalid member paths or array bounds, dangling links, and cycles are not flattened into a scalar. Array-member defaults never use a composite initializer for the whole array. Failed indirect resolution reports `XDD_UNRESOLVED_INDIRECT_UNIQUE_ID_REF` in lenient mode, leaving the affected metadata unset; strict reads throw `EdsParseException` with that code. The old `XDD_UNIQUE_ID_REF_INDIRECT` constant is retained for compatibility and is no longer emitted.
+
+The writer preserves the complete reference/member path. It compares OD metadata against the current resolved parameter projection to decide which redundant attributes it can omit.
 
 ## dynamicChannel (v1.15.0)
 
@@ -317,6 +386,14 @@ See [[Reading EDS Files|Reading-EDS-Files#dynamic-channels-v1150]]. On XDD/XDC, 
 - A read follows a BOM when one is present; otherwise the encoding in the XML declaration. Set `CanOpenFileOptions.Encoding` to override the declaration. `CanOpenWriteOptions.NewLine` is the line ending between elements.
 
 ---
+
+## XML preservation and validation (v1.16.0)
+
+- Additional `ISO15745Profile` elements are retained whole, including profile headers, attributes, and contents. They are not interpreted as additional device models.
+- Comments and processing instructions between modeled elements retain an anchor before the following element. If that element disappears, the node is appended instead of dropped. Formatting-only whitespace and byte-for-byte XML serialization are not preserved.
+- Device- and network-profile file metadata can differ. The original network value is retained until the corresponding shared `FileInfo` field changes; an intentional change is then applied to both profiles.
+- Validated XDD/XDC writes check lexical values in the application process and emitted references: IDs/IDREFs, language tags, URI values, access/support/type enums, array numeric bounds, and preserved numeric values. Failures use `XDD_LEXICAL_VALUE_INVALID`. These are selected checks, not a full schema-validation pass.
+- `CanOpenWriteOptions.ValidationOptions` also works for XDD/XDC when `ValidateBeforeWrite` is enabled. XML writes apply shared options (`CheckSubNumberCount`, `CheckValueRanges`, `RequireMandatoryEntries`, `CheckObjectListRanges`) and omit INI-only text/list checks. EDS/DCF checks remain available when writing the same model as INI.
 
 ## Error Handling
 

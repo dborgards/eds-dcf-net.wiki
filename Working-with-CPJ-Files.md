@@ -115,7 +115,7 @@ CanOpenFile.Cpj.WriteFile(project, "network.cpj");
 string cpjContent = CanOpenFile.Cpj.WriteToString(project);
 ```
 
-**Ordering:** Nodes are written sorted by node ID. Multiple networks are written as `[Topology]`, `[Topology2]`, `[Topology3]`, etc.
+**Ordering:** Nodes are written sorted by node ID. Since v1.16.0, a topology read from a file keeps its original section name, including numbering gaps or casing. New topologies receive unused `[Topology]`, `[Topology2]`, `[Topology3]`, etc. names; names retained by other topologies are reserved to avoid collisions.
 
 ---
 
@@ -212,7 +212,7 @@ CiA 306-3 Table 3 codes `Nodes` as hexadecimal (`0x` prefix) and `NodeXPresent` 
 
 ## Round-Trip Fidelity
 
-Unknown CPJ sections are preserved in `AdditionalSections` and written back in the order the reader saw them (v1.15.0). Unknown keys inside a topology section are preserved in `RemainingEntries`:
+Unknown CPJ sections are preserved in `AdditionalSections` and written back in reader order. Since v1.16.0, they also retain placement before the next generated source section; trailing and newly added sections follow generated content. Unknown keys inside a topology section are preserved in `RemainingEntries`:
 
 ```csharp
 var cpj = CanOpenFile.Cpj.ReadFile("vendor_tool.cpj");

@@ -14,10 +14,12 @@ EdsDcfNet (NuGet Package)
 ├── CanOpenFile          — Static facade (public API entry point)
 │   ├── Eds / Dcf / Cpj / Xdd / Xdc   — Format-specific operation entry points
 │   ├── Validate / EnsureValid        — Model validation
-│   └── (legacy Read* / Write* / EdsToDcf — obsolete, delegate to entry points)
+│   └── Legacy Read* / Write* — obsolete; explicit-timestamp EdsToDcf shim retained
 │
 ├── Validation/
-│   └── CanOpenModelValidator — Commissioning and OD consistency rules
+│   ├── CanOpenModelValidator — Commissioning and OD consistency rules
+│   ├── CanOpenIniValidator   — Line-aware raw EDS/DCF source rules (v1.16.0)
+│   └── INI/XML write rules   — Format-specific pre-write checks
 │
 ├── Parsers/
 │   ├── IniParser        — Raw INI text → sections dictionary
@@ -34,9 +36,10 @@ EdsDcfNet (NuGet Package)
 │   ├── XddWriter        — ElectronicDataSheet → XML (CiA 311)
 │   └── XdcWriter        — DeviceConfigurationFile → XML (CiA 311)
 │
-├── Models/              — Domain model classes (data only, no logic)
+├── Models/              — Mutable domain models and live XML-backed profile views
 │   ├── ElectronicDataSheet / DeviceConfigurationFile
 │   ├── ApplicationProcess + Ap* types  (CiA 311 §6.4.5)
+│   ├── Xdd* profile views — Device functions, indicators, module management (v1.16.0)
 │   └── ... (DeviceInfo, ObjectDictionary, NodelistProject, …)
 │
 ├── Utilities/
@@ -111,10 +114,7 @@ The library targets both `netstandard2.0` and `net10.0`:
 
 ### ADR-5: Round-Trip Fidelity via `AdditionalSections`
 
-Unknown and vendor-specific INI sections are stored in `AdditionalSections` and written back unchanged during output. This ensures:
-- No data loss when reading and writing files created by other tools
-- Forward compatibility with future CiA specification versions
-- Tolerance for vendor extensions
+Unknown and vendor-specific INI sections are stored in `AdditionalSections`. Retained sections and keys keep reader order; since v1.16.0, retained sections are placed before the next generated section from the source. Newly added sections follow generated content. Known-section unmapped keys use `RemainingEntries` / `SectionRemainingEntries`. This preserves structural content rather than original formatting, and helps retain vendor extensions across edits. Generated keys and supported model values take precedence over retained content.
 
 ---
 
@@ -124,6 +124,14 @@ Unknown and vendor-specific INI sections are stored in `AdditionalSections` and 
 - UTF-8 is ASCII-compatible for standard 7-bit content
 - Non-ASCII characters in vendor/device names are preserved
 - Reader and writer behavior stays symmetric
+
+---
+
+## XDD profile and validation additions (v1.16.0)
+
+`XddXmlModel` provides typed views over retained XML for device functions, indicators, and device/network module management. The views modify the XML used by the writer and preserve unmodeled fragment content. Conversion clones those fragments to keep source and result independent. `XddUniqueIdResolver` resolves direct and indirect application-process metadata, including nested instance/member paths and templates, into scalar OD values.
+
+`CanOpenWriteGuard` combines shared model checks (selected with `CanOpenWriteOptions.ValidationOptions`) and format-specific INI/XML checks when `ValidateBeforeWrite` is enabled. XML writes filter out INI-only options. The separate public `CanOpenIniValidator` analyzes raw EDS/DCF source, retaining line numbers and evidence that a parsed model cannot represent. Selected XML lexical checks are not a complete XSD-validation pass.
 
 ---
 
@@ -160,7 +168,7 @@ ElectronicDataSheet (model)          ApplicationProcess = null
 XddReader.ReadFile()          — XML parsing via System.Xml.Linq
     ├── ParseDeviceInfo()         → DeviceInfo
     ├── ParseObjectDictionary()   → ObjectDictionary
-    ├── ParseModuleInfo()         → List<ModuleInfo>
+    ├── Preserve profile XML      → DeviceManager / DeviceFunctions / NetworkModuleManagement views
     └── ParseApplicationProcess() → ApplicationProcess?
           ├── ParseParameterList()    → List<ApParameter>
           ├── ParseDataTypeList()     → ApDataTypeList?
