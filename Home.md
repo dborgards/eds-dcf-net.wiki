@@ -2,7 +2,7 @@
 
 **EdsDcfNet** is a zero-dependency C# .NET library for reading and writing CANopen device description files. It supports a documented subset of **CiA 306-1 v1.4.0**, **CiA 306-3**, and **CiA 311 v1.1.0**; this is not a full-conformance claim.
 
-> Wiki documentation aligned with **v1.16.0**, released October 25, 2026. Verified against `main` and tag `v1.16.0` at [`4a61bfc`](https://github.com/dborgards/eds-dcf-net/commit/4a61bfccbdc212d19676261d02500e11adf65420).
+> This wiki documents EdsDcfNet v1.17.0, released November 26, 2026. [Release notes](https://github.com/dborgards/eds-dcf-net/releases/tag/v1.17.0) · [Tagged commit `843b0fa`](https://github.com/dborgards/eds-dcf-net/commit/843b0fa798384a747ea62224a709ded2a6814dec)
 
 [![NuGet Version](https://img.shields.io/nuget/v/EdsDcfNet)](https://www.nuget.org/packages/EdsDcfNet)
 [![Build Status](https://github.com/dborgards/eds-dcf-net/actions/workflows/build.yml/badge.svg)](https://github.com/dborgards/eds-dcf-net/actions/workflows/build.yml)
@@ -23,6 +23,13 @@ CANopen is a communication protocol for industrial automation systems. Every CAN
 | **XDC** (XML Device Configuration) | XML | CiA 311 XML equivalent of DCF; configured instance including commissioning data |
 
 EdsDcfNet lets you read, write, create, and convert all five file formats from C# with a simple, intuitive API. The Object Dictionary is a first-class, editable model — not limited to file conversion.
+
+### What's New in v1.17.0
+
+- **Check EDS and DCF files from the command line.** The new `EdsDcfNet.Checker` .NET tool runs as `edsdcf-check`. It scans files or directories and produces text, JSON or SARIF reports for CI. See [[Command-line Checker|Command-Line-Checker]].
+- **Choose what counts as an INI validation error.** Look up rules in `CanOpenValidationRuleCatalog`, override their severities, or include reader diagnostics and model findings in the same report. See [[Rule catalog and severity overrides|API-Reference#rule-catalog-and-severity-overrides-v1170]].
+- **Allow warnings on validated writes.** With `ValidateBeforeWrite = true`, set `AllowWarnings = true` to write a model with warnings. If errors occur, the exception lists only the errors. See [[Write options|API-Reference#canopenwriteoptions]].
+- **Apply the DOMAIN sub-index default.** Set `ApplyDomainDataTypeDefault = true` to read a missing or blank EDS/DCF sub-index `DataType` as `0x000F`. Reading and writing the inferred value preserves the omission. See [[DOMAIN sub-index defaults|Reading-EDS-Files#domain-sub-index-defaults]].
 
 ### What's New in v1.16.0
 
@@ -89,6 +96,7 @@ Earlier highlights: **v1.13.0** added the parse-diagnostics channel, `CanOpenDat
 | Typed ApplicationProcess | Programmatic access to CiA 311 §6.4.5 parameters and indirect references |
 | Typed XDD profiles (v1.16) | Device functions, indicators, and device/network module management |
 | Raw INI validation (v1.16) | Line-aware EDS/DCF source checks through `CanOpenIniValidator` |
+| Command-line checker (v1.17) | EDS/DCF validation for scripts and CI with text, JSON and SARIF output |
 | Modular Devices | Bus couplers with pluggable I/O modules |
 | Zero Dependencies | No external NuGet packages required |
 | .NET Standard 2.0 | Runs on .NET Framework 4.6.1+, .NET Core 2.0+, Unity, Xamarin |
@@ -162,7 +170,8 @@ Or via NuGet Package Manager: search for **EdsDcfNet**.
 | Scenario | Requirement |
 |----------|-------------|
 | Using the NuGet package | .NET Standard 2.0 compatible runtime (.NET Framework 4.6.1+, .NET Core 2.0+, .NET 5+, Unity, Xamarin) |
-| Building from source | .NET SDK 10.0.402 (see `global.json`), C# 13.0 |
+| Running `edsdcf-check` | .NET 10 or later |
+| Building from source | .NET SDK 11.0.100 with latest patch roll-forward (`global.json`), C# `LangVersion=latest` |
 
 ---
 

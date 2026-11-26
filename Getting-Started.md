@@ -30,8 +30,9 @@ Install-Package EdsDcfNet
 
 | Scenario | Requirement |
 |----------|-------------|
-| **Consuming the NuGet package** | Any .NET Standard 2.0 compatible runtime:<br>• .NET Framework 4.6.1 or higher<br>• .NET Core 2.0 or higher<br>• .NET 5, 6, 7, 8, 9, 10<br>• Unity, Xamarin, Mono |
-| **Building from source** | .NET SDK 10.0.402 (see `global.json`), C# 13.0 |
+| **Consuming the NuGet package** | Any .NET Standard 2.0 compatible runtime, including .NET Framework 4.6.1+, .NET Core 2.0+, .NET 5+, Unity, Xamarin and Mono |
+| **Running the command-line checker** | .NET 10 or later |
+| **Building from source** | .NET SDK 11.0.100 with latest patch roll-forward (`global.json`), C# `LangVersion=latest` |
 
 > **Strong naming (v1.13.0):** `EdsDcfNet.dll` is strong-named as of 1.13.0. The key is committed and public — it provides assembly identity only, not authenticity. On .NET (Core) 5+ nothing changes; .NET Framework consumers that referenced the previously unsigned assembly must **rebuild** against 1.13.0 (no source changes required).
 
@@ -257,12 +258,13 @@ using EdsDcfNet.Validation;
 var writeOptions = new CanOpenWriteOptions
 {
     ValidateBeforeWrite = true,
-    ValidationOptions = CanOpenValidationOptions.Strict
+    ValidationOptions = CanOpenValidationOptions.Strict,
+    AllowWarnings = true
 };
 CanOpenFile.Dcf.WriteFile(dcf, "checked.dcf", writeOptions);
 ```
 
-`ValidationOptions` is only used when `ValidateBeforeWrite` is enabled. For checking raw EDS/DCF source before import, use `CanOpenIniValidator.ValidateFile` / `ValidateString`; see [[API Reference|API-Reference#raw-ini-validation-v1160]].
+`ValidationOptions` selects the rules when `ValidateBeforeWrite` is enabled. In this example, `AllowWarnings` (v1.17.0) lets a DCF with only warnings be written. Omit that setting to block the write on warnings as well. To check source files before import, use [[the INI validation API|API-Reference#raw-ini-validation-v1160]] or install the [[command-line checker|Command-Line-Checker]].
 
 For XDD/XDC device functions, LEDs, and module interfaces, see [[typed profile editing|Reading-and-Writing-XDD-XDC-Files#typed-device-and-module-profiles-v1160]].
 

@@ -60,16 +60,16 @@ A CiA 306-3 file format (INI-based, same syntax as EDS/DCF) describing the compl
 Static helper class (v1.13.0) exposing the CiA 301 (§7.4.7) data-type index constants (`Boolean`, `Unsigned32`, …) and lookup helpers for the raw `ushort` codes stored in `CanOpenObject.DataType`: `IsStandardType`, `TryGetBitLength`, `IsSigned`, `IsUnsigned`, `GetName`. See [[API Reference|API-Reference#data-type-metadata-canopendatatype-v1130]].
 
 **`CanOpenFileOptions`**
-Shared read options for format entry points. Exposes `MaxInputSize` (default 10 MiB) to limit parser input and reduce denial-of-service risk from unexpectedly large payloads, `StrictParsing` (v1.12.0, default off) to fail fast with `EdsParseException` on tokens the lenient parser would silently coerce, and `Encoding` (v1.15.0, default `null`) for byte decoding of every format, with an ISO-8859-1 fallback for INI when unset.
+Shared read options for format entry points. Exposes `MaxInputSize` (default 10 MiB) to limit parser input and reduce denial-of-service risk from unexpectedly large payloads, `StrictParsing` (v1.12.0, default off) to fail fast with `EdsParseException` on tokens the lenient parser would silently coerce, and `Encoding` (v1.15.0, default `null`) for byte decoding of every format, with an ISO-8859-1 fallback for INI when unset. The opt-in `ApplyDomainDataTypeDefault` flag applies the CiA 306 type to EDS/DCF DOMAIN sub-indexes with a missing or blank data type.
 
 **`CanOpenIniValidator`**
-A raw-source validator for EDS and DCF (v1.16.0). `ValidateString` and `ValidateFile` return `IniValidationIssue` entries with source line, rule code, severity, and raw context. Complements model validation without repairing input. See [[API Reference|API-Reference#raw-ini-validation-v1160]].
+A source validator for EDS and DCF. `ValidateString` and `ValidateFile` return `IniValidationIssue` entries with rule code, severity and available source context. Since v1.17.0, `CanOpenIniValidationOptions` can include reader and model findings and override rule severities. See [[INI validation|API-Reference#raw-ini-validation-v1160]].
 
 **`CanOpenValidationOptions`**
 Opt-in CiA 306 rule sets for `CanOpenFile.Validate` (v1.14.0 / v1.15.0): `CheckSubNumberCount`, `CheckValueRanges`, `RequireMandatoryEntries`, `CheckObjectListRanges`, `RequireIso646`, `CheckLineLength`, and `CheckObjectListEntries`. `Strict` enables all of them. The default options leave historic validation unchanged.
 
 **`CanOpenWriteOptions`**
-Optional write behavior for format entry point write methods. Set `ValidateBeforeWrite = true` (via `CanOpenWriteOptions.Validated`) to run model validation and throw `ModelValidationException` before serializing. `ValidationOptions` (v1.16.0) selects rule sets when `ValidateBeforeWrite` is enabled. `Encoding` (v1.15.0) selects the byte encoding; `NewLine` selects `"\n"` or `"\r\n"` (default `Environment.NewLine`).
+Options for format entry point write methods. `ValidateBeforeWrite` enables pre-write validation, `ValidationOptions` selects rule sets, and `AllowWarnings` (v1.17.0) lets the write proceed with warnings. `Encoding` selects the byte encoding and `NewLine` selects `"\n"` or `"\r\n"` (default `Environment.NewLine`).
 
 ---
 
@@ -85,7 +85,7 @@ An Object Dictionary object type (0x06) defining a structure type (can have sub-
 An Object Dictionary object type (0x05) defining a standard or vendor-specific data type.
 
 **DOMAIN**
-An Object Dictionary object type (0x02) for arbitrary-length binary data (e.g., firmware images). When the `DataType` or `AccessType` entry is absent, the reader uses data type `0x000F` (`CanOpenDataType.Domain`) and access `rw` (v1.15.0). A malformed non-empty entry is not replaced.
+An Object Dictionary object type (0x02) for arbitrary-length binary data such as firmware images. For a DOMAIN object, missing `DataType` and `AccessType` entries default to `0x000F` (`CanOpenDataType.Domain`) and `rw`, respectively. For an EDS/DCF DOMAIN sub-index, the missing data type reads as zero unless `CanOpenFileOptions.ApplyDomainDataTypeDefault` is enabled (v1.17.0). See [[DOMAIN sub-index defaults|Reading-EDS-Files#domain-sub-index-defaults]].
 
 **Dynamic Channels**
 A mechanism per CiA 302-4 for programmable devices that can dynamically extend their Object Dictionary at runtime. `[DynamicChannels]` maps to `DynamicChannels` / `DynamicChannelSegment`. `PPOffset` is the process-image offset; `PPOffsetAddressDifference` is the optional CiA 306-3 BOOLEAN address difference (v1.15.0). XDD/XDC `dynamicChannel` also carries `maxNumber` (`MaxNumber`) and `bitAlignment` (`BitAlignment`).

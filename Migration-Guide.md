@@ -6,7 +6,7 @@ This page helps you migrate from legacy `CanOpenFile` facade methods to the cano
 
 ## Upgrading to Newer Versions
 
-No code changes are required when upgrading from v1.9.x → v1.13.0 — all additions in that range are additive. v1.14.0 through v1.16.0 add API as well, and a few reads and writes behave differently; see [Behavior changes since v1.13.0](#behavior-changes-since-v1130) below. Highlights you can adopt:
+For an upgrade from v1.16.0, see [Upgrading to v1.17.0](#upgrading-from-v1160-to-v1170) for the new checker, validation overloads and optional read and write behavior. For earlier upgrades, the table summarizes additions since v1.9.0. The sections below describe changes to existing calls.
 
 | Version | What was added |
 |---------|----------------|
@@ -16,10 +16,19 @@ No code changes are required when upgrading from v1.9.x → v1.13.0 — all addi
 | **v1.14.0** | `CanOpenValidationOptions` (`CheckSubNumberCount`, `CheckValueRanges`, `RequireMandatoryEntries`, `Strict`); `CanOpenFile.Validate` / `ValidateAsync` overloads that take those options. Default validation is unchanged. |
 | **v1.15.0** | `CanOpenFileOptions.Encoding`, `CanOpenWriteOptions.Encoding`, `CanOpenWriteOptions.NewLine`; further opt-in validation flags (`CheckObjectListRanges`, `RequireIso646`, `CheckLineLength`, `CheckObjectListEntries`); `RemainingEntries`, `SectionRemainingEntries`, `FileVersionText`, `PPOffsetAddressDifference`, `UniqueIdRef`, `OrderNumbers`, `Versions`, `BaudRate100`, `AutoBaudRate`, and the XDD feature flags on `DeviceInfo` |
 | **v1.16.0** | `CanOpenWriteOptions.ValidationOptions`, `ValidationIssue.Severity`, raw `CanOpenIniValidator` API; typed `DeviceManager`, `DeviceFunctions`, `NetworkModuleManagement`; `ApVariableRef.MemberRefs`, `ApParameterTemplate.TemplateIdRef` |
+| **v1.17.0** | `CanOpenIniValidationOptions`, `CanOpenValidationRuleCatalog`, `CanOpenWriteOptions.AllowWarnings`, `CanOpenFileOptions.ApplyDomainDataTypeDefault`, and the `EdsDcfNet.Checker` .NET tool |
 
 > **Strong naming (v1.13.0):** if you consume EdsDcfNet on **.NET Framework** and upgrade to 1.13.0 or later, **rebuild** your project against the new package — the assembly identity changed from unsigned to strong-named. No source changes are required. On .NET (Core) 5+ nothing changes.
 
 See the [CHANGELOG](https://github.com/dborgards/eds-dcf-net/blob/main/CHANGELOG.md) for the full release notes.
+
+### Upgrading from v1.16.0 to v1.17.0
+
+Existing reads and writes keep their defaults. Enable `ApplyDomainDataTypeDefault` for the CiA 306 DOMAIN sub-index replacement or `AllowWarnings` for a validated write that should succeed with warnings. See [[DOMAIN sub-index defaults|Reading-EDS-Files#domain-sub-index-defaults]] and [[write options|API-Reference#canopenwriteoptions]].
+
+`CanOpenIniValidator` still runs just the raw scan by default. Pass `CanOpenIniValidationOptions` to include reader diagnostics, validate the loaded model or set severities per rule. The command-line checker enables both additional passes by default.
+
+For scripts that ran the checker from the repository's examples directory, install `EdsDcfNet.Checker` and invoke `edsdcf-check`. To run from a source checkout, use `dotnet run --project src/EdsDcfNet.Checker -- device.eds`. See [[Command-line Checker|Command-Line-Checker]].
 
 ### Behavior changes in v1.16.0
 
@@ -30,7 +39,7 @@ See the [CHANGELOG](https://github.com/dborgards/eds-dcf-net/blob/main/CHANGELOG
 - **XDD/XDC retains additional profiles, comments and processing instructions**, plus independent device/network file metadata. Array-member projection no longer treats a whole-array composite initializer as a scalar default.
 - **Read-only file targets are rejected** with an inner `UnauthorizedAccessException` on the format write exception. EDS/DCF/CPJ check before text generation; XML writers check before byte serialization. `[Tools] Items` is no longer limited to 255; only existing canonical `[ToolN]` sections within the Unsigned32 count are visited.
 
-The opt-in `RequireIso646` and `CheckLineLength` findings now carry `ValidationSeverity.Warning`. They still block `EnsureValid` and validated writes, which reject any non-empty issue list.
+The opt-in `RequireIso646` and `CheckLineLength` findings carry `ValidationSeverity.Warning`. Warnings block validated writes by default. From v1.17.0, `AllowWarnings` can relax that write policy.
 
 New write validation options take effect only with `ValidateBeforeWrite = true`. Existing `CanOpenWriteOptions.Validated` still selects default rules; XDD/XDC writes skip INI-only text/list checks even when given `CanOpenValidationOptions.Strict`.
 

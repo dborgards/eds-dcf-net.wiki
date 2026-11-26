@@ -85,6 +85,8 @@ foreach (var (index, obj) in od.Objects)
 
 ## Accessing Sub-Objects
 
+For an EDS/DCF DOMAIN sub-index, `CanOpenSubObject.DataType` defaults to `0` when the key is absent. Enable `ApplyDomainDataTypeDefault` on read to expose `CanOpenDataType.Domain` (`0x000F`) and omit the inferred value on write. See [[DOMAIN sub-index defaults|Reading-EDS-Files#domain-sub-index-defaults]].
+
 ARRAY and RECORD objects contain sub-objects addressed by sub-index:
 
 ```csharp

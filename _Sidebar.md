@@ -33,6 +33,7 @@
 - [[Error Handling|Error-Handling]]
 - [[Parse Diagnostics|Error-Handling#parse-diagnostics-v1130]]
 - [[Raw INI Validation|API-Reference#raw-ini-validation-v1160]]
+- [[Command-line Checker|Command-Line-Checker]]
 - [[File-Write Guarantees|API-Reference#file-write-guarantees]]
 - [[Glossary|Glossary]]
 

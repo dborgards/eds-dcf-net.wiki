@@ -19,6 +19,7 @@ EdsDcfNet (NuGet Package)
 ├── Validation/
 │   ├── CanOpenModelValidator — Commissioning and OD consistency rules
 │   ├── CanOpenIniValidator   — Line-aware raw EDS/DCF source rules (v1.16.0)
+│   ├── CanOpenValidationRuleCatalog — Rule IDs, severities and specification references
 │   └── INI/XML write rules   — Format-specific pre-write checks
 │
 ├── Parsers/
@@ -93,17 +94,17 @@ A **custom `IniParser`** is implemented instead of using an external library. Re
 
 ---
 
-### ADR-4: Unified Model for INI and XML Formats
+### Shared model for INI and XML formats
 
 `ElectronicDataSheet` and `DeviceConfigurationFile` are reused for both INI formats (EDS/DCF) and XML formats (XDD/XDC):
 - `XddReader` and `XdcReader` populate the same model as `EdsReader` and `DcfReader`
-- `ApplicationProcess` is the only XDD/XDC-exclusive property — it is `null` for EDS/DCF
+- `ApplicationProcess`, `DeviceManager`, `DeviceFunctions` and `NetworkModuleManagement` expose XML-specific content
 - Consumer code can work uniformly with the model regardless of source format
 - `Eds.ConvertToDcf` conversion works on XDD-sourced models exactly as on EDS-sourced models
 
 ---
 
-### ADR-5 (formerly ADR-4): Multi-Targeting (`netstandard2.0` + `net10.0`)
+### ADR-4: Multi-Targeting (`netstandard2.0` + `net10.0`)
 
 The library targets both `netstandard2.0` and `net10.0`:
 - `netstandard2.0` covers .NET Framework 4.6.1+, .NET Core 2.0+, Unity, Xamarin
@@ -124,6 +125,12 @@ Unknown and vendor-specific INI sections are stored in `AdditionalSections`. Ret
 - UTF-8 is ASCII-compatible for standard 7-bit content
 - Non-ASCII characters in vendor/device names are preserved
 - Reader and writer behavior stays symmetric
+
+---
+
+### ADR-9 — Validation in the library and command-line checker
+
+`EdsDcfNet.Validation` owns the INI rule catalog and validation rules. The `EdsDcfNet.Checker` tool calls that public API and handles file discovery, configuration, reporting and exit codes. Each release packages the tool with the library assembly built from the same source. See [[Command-line Checker|Command-Line-Checker]] and the [architecture decisions](https://github.com/dborgards/eds-dcf-net/blob/v1.17.0/docs/architecture/09-architecture-decisions.md).
 
 ---
 
@@ -260,7 +267,9 @@ CANopen supports modular devices (bus couplers with pluggable I/O modules). The 
 
 ```
 eds-dcf-net/
+├── EdsDcfNet.slnx                  # Solution for the library, checker and supporting projects
 ├── src/
+│   ├── EdsDcfNet.Checker/          # edsdcf-check .NET tool
 │   └── EdsDcfNet/
 │       ├── CanOpenFile.cs          # Public API facade
 │       ├── Models/                 # Data models (incl. ApplicationProcess + Ap* types)
@@ -272,6 +281,7 @@ eds-dcf-net/
 │       ├── CanOpenDataType.cs      # CiA 301 data-type constants + metadata lookup (v1.13.0)
 │       ├── CanOpenObjectType.cs    # CiA 306 object-type constants (v1.13.0)
 │       ├── Diagnostics/            # Parse diagnostics channel (v1.13.0)
+│       ├── Validation/             # Model validation, INI source rules and rule catalog
 │       └── Exceptions/             # EdsParseException, EdsWriteException, DcfWriteException
 ├── tests/                          # Unit and integration tests
 ├── examples/

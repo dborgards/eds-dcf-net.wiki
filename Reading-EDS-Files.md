@@ -192,11 +192,24 @@ foreach (var module in eds.SupportedModules)
 | **Case sensitivity** | Section and key lookups are case-insensitive |
 | **Encoding** | Default: strict UTF-8, then ISO-8859-1 if the bytes are not UTF-8 (`INI_DECODED_AS_ISO_8859_1`). Set `CanOpenFileOptions.Encoding` to force one encoding; invalid bytes then throw `INVALID_ENCODED_BYTES` (v1.15.0). A byte-order mark selects UTF-8, UTF-16, or UTF-32 and is not returned as text |
 | **Malformed tokens** | Lenient by default (see [[Error Handling|Error-Handling#error-tolerance-strategy]]); opt into `StrictParsing` or use `Read*WithDiagnostics` (v1.12.0 / v1.13.0). Since v1.14.0 a malformed numeric object key keeps the object |
-| **EDSVersion** | A missing `EDSVersion`, including a missing `[FileInfo]` section, reads as `3.0`. A model created in code still defaults to `4.0` (v1.15.0) |
+| **EDSVersion** | A missing key or `[FileInfo]` section reads as `3.0`. An explicit `EDSVersion=` reads and writes back as empty and the raw validator reports `MND002`. A model created in code defaults to `4.0` |
 | **ObjectType** | An empty `ObjectType` is VAR (`0x7`) |
 | **SubNumber** | Counts described sub-indexes including `00h` and excluding `FFh`. Sections above `SubNumber` are still loaded (v1.14.0) |
 | **Unknown keys** | Kept on `RemainingEntries` of the section object, or in `SectionRemainingEntries` when the section has no object (v1.15.0). Unlisted object sections are kept and reported as `INI_UNLISTED_OBJECT_SECTION` |
 | **Table 7** | A key the object type does not support is read and reported as `INI_OBJECT_KEY_NOT_SUPPORTED`; the writer omits it, including on module object sections (v1.15.0) |
+
+### DOMAIN sub-index defaults
+
+An EDS or DCF sub-index with its own `ObjectType=0x2` (DOMAIN) can omit `DataType`. By default, `CanOpenSubObject.DataType` then reads as `0`. Enable `ApplyDomainDataTypeDefault` (v1.17.0) to use the CiA 306-1 Table 7 default of `0x000F` (`CanOpenDataType.Domain`).
+
+```csharp
+var options = new CanOpenFileOptions { ApplyDomainDataTypeDefault = true };
+var eds = CanOpenFile.Eds.ReadFile("device.eds", options);
+```
+
+The default applies to missing, empty and whitespace-only values in `[xxxxsubx]` and `[MxFixedxxxxsubx]`. An explicit `DataType=0` stays zero. A malformed non-empty token follows the usual diagnostic or strict-parsing behavior. A top-level DOMAIN object already defaults to `0x000F` independently of this option. CPJ, XDD and XDC ignore the option.
+
+On an EDS/DCF write, a DOMAIN sub-index that still carries the inferred value omits the key. Assigning `DataType` explicitly, even to `CanOpenDataType.Domain`, makes the writer emit it.
 
 ---
 

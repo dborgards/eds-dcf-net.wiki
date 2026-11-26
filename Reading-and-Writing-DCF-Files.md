@@ -215,6 +215,8 @@ To select stricter checks during a write, set both `ValidateBeforeWrite = true` 
 
 ## See Also
 
+- [[DOMAIN sub-index defaults for EDS and DCF|Reading-EDS-Files#domain-sub-index-defaults]]
+- [[Checking DCF files from the command line|Command-Line-Checker]]
 - [[Reading EDS Files|Reading-EDS-Files]]
 - [[EDS to DCF Conversion|EDS-to-DCF-Conversion]]
 - [[Object Dictionary|Object-Dictionary]]

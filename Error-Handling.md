@@ -37,7 +37,7 @@ catch (EdsParseException ex)
 - A required field within a section cannot be parsed
 - A `$NODEID` formula results in overflow or underflow
 - A value is in an unexpected format that cannot be converted
-- (With `CanOpenFileOptions.StrictParsing = true`) any token the lenient parser would silently coerce — the exception's `Code` identifies the condition (see [[#parse-diagnostics-v1130|Parse Diagnostics]])
+- (With `CanOpenFileOptions.StrictParsing = true`) any token the lenient parser would silently coerce — the exception's `Code` identifies the condition (see [Parse Diagnostics](#parse-diagnostics-v1130))
 
 ---
 
@@ -83,7 +83,7 @@ See [[API Reference|API-Reference#model-validation]] for the full rule set.
 
 ### Validation findings (v1.16.0)
 
-Model `ValidationIssue` entries now expose `Severity` (`ValidationSeverity.Error` / `Warning`) as well as `Path`, `Message`, and nullable `Code`. Existing constructors produce `Error`; `ToString()` stays `Path: Message`. `EnsureValid` and validated writes throw for **any non-empty issue list**, including warnings.
+Model `ValidationIssue` entries expose `Severity` (`ValidationSeverity.Error` or `Warning`), `Path`, `Message`, and nullable `Code`. `EnsureValid` and `CanOpenWriteOptions.Validated` throw on any issue. With `ValidateBeforeWrite = true` and `AllowWarnings = true` (v1.17.0), a write proceeds when all findings are warnings. If errors occur, `ModelValidationException.Issues` contains only those errors. To inspect warnings before writing, call `CanOpenFile.Validate` with the desired model rules.
 
 To select stricter model rules during a write, set both `ValidateBeforeWrite = true` and `ValidationOptions` on `CanOpenWriteOptions`. XDD/XDC writes also apply selected lexical XML checks (`XDD_LEXICAL_VALUE_INVALID`), so an invalid ID, language tag, enum, or numeric declaration can now block a validated write. This is not full XSD validation.
 

@@ -1,6 +1,6 @@
 # API Reference
 
-The public API surface of EdsDcfNet (v1.16.0). All file operations are available through format-specific entry points on the static `CanOpenFile` class, plus typed and string extension methods on `ObjectDictionary`.
+The public API surface of EdsDcfNet (v1.17.0). All file operations are available through format-specific entry points on the static `CanOpenFile` class, plus typed and string extension methods on `ObjectDictionary`.
 
 ---
 
@@ -80,6 +80,7 @@ Task WriteFileAsync(TModel model, string filePath, CanOpenWriteOptions? options,
 Task WriteStreamAsync(TModel model, Stream stream, CancellationToken cancellationToken = default)
 Task WriteStreamAsync(TModel model, Stream stream, CanOpenWriteOptions? options, CancellationToken cancellationToken = default)
 string WriteToString(TModel model)
+string WriteToString(TModel model, CanOpenWriteOptions? options)
 ```
 
 | Method | Description |
@@ -106,7 +107,7 @@ Stream write overloads do **not** dispose output streams — the caller owns str
 
 On the `net10.0` asset, symbolic links are resolved to their final target and kept intact, and existing Unix permission bits are preserved. A read-only target is rejected before byte serialization, temporary-file creation, or truncation (v1.16.0); public writers wrap the `UnauthorizedAccessException` in their format write exception. EDS/DCF/CPJ check before generating text; XDD/XDC may construct the XML document first.
 
-The `netstandard2.0` asset uses an **in-place, non-atomic fallback** for Windows reparse points and existing Unix files on hosts without managed Unix-mode APIs. Serialization completes in memory before opening the target. An I/O failure after truncation can leave partial output. Async cancellation is checked before opening; copying and flushing after truncation deliberately finish without cancellation. See the repository's [file-write contract](https://github.com/dborgards/eds-dcf-net/blob/v1.16.0/docs/file-write-contract.md) for the platform matrix.
+The `netstandard2.0` asset uses an **in-place, non-atomic fallback** for Windows reparse points and existing Unix files on hosts without managed Unix-mode APIs. Serialization completes in memory before opening the target. An I/O failure after truncation can leave partial output. Async cancellation is checked before opening; copying and flushing after truncation deliberately finish without cancellation. See the repository's [file-write contract](https://github.com/dborgards/eds-dcf-net/blob/v1.17.0/docs/file-write-contract.md) for the platform matrix.
 
 ---
 
@@ -208,7 +209,7 @@ foreach (var issue in issues)
 
 ## Raw INI validation (v1.16.0)
 
-`CanOpenIniValidator` checks **EDS and DCF source text** without building a model or stopping at the first reader error. It complements model validation with malformed source structure, duplicate sections/keys, non-canonical section names, mandatory fields, and raw object rules. It does not repair the input.
+`CanOpenIniValidator` checks **EDS and DCF source text** for malformed structure, duplicate sections and keys, non-canonical section names, missing mandatory fields and invalid object values. By default it scans the source directly. In v1.17.0 you can also include findings from the reader and model validator.
 
 ```csharp
 using EdsDcfNet.Validation;
@@ -226,10 +227,42 @@ var textFindings = CanOpenIniValidator.ValidateString(
 |--------|--------|
 | `ValidateString(string text, CanOpenIniFormat format, string? sourceName = null, CancellationToken cancellationToken = default)` | `IReadOnlyList<IniValidationIssue>`; default source name `<memory>` |
 | `ValidateFile(string filePath, CanOpenIniFormat format, CancellationToken cancellationToken = default)` | Same findings; format is explicit, not inferred from the extension |
+| `ValidateString(string text, CanOpenIniFormat format, string? sourceName, CanOpenIniValidationOptions options, CancellationToken cancellationToken = default)` | Applies the supplied options. Pass `null` for the default source name |
+| `ValidateFile(string filePath, CanOpenIniFormat format, CanOpenIniValidationOptions options, CancellationToken cancellationToken = default)` | Applies the supplied options to a file |
 
 `IniValidationIssue` contains `Severity` (`IniValidationSeverity.Warning` / `Error`), stable `Code` (for example `VAL001`), `File`, nullable 1-based `Line`, `Section`, `Key`, `Value`, and `Message`. `ToDisplayString()` renders a compiler-style line. Findings are deduplicated and sorted by source line, severity, then code. File access errors and cancellation still throw.
 
-This API covers EDS/DCF only and does not take `CanOpenFileOptions`: `ValidateFile` reads via `File.OpenText`, without the format readers' configurable encoding, ISO-8859-1 fallback, or input-size limit. To control decoding, read the bytes yourself and call `ValidateString`.
+The raw file scan uses `File.OpenText` and has no input-size limit or ISO-8859-1 fallback. If you need a specific encoding, decode the bytes and pass the resulting text to `ValidateString`. When enabled, the additional library pass on `ValidateFile` reopens the file with the format reader's default options.
+
+### Rule catalog and severity overrides (v1.17.0)
+
+`CanOpenValidationRuleCatalog.All` lists the rules. Use `TryGet(id, out var rule)` for a case-insensitive lookup. Each `ValidationRule` has an `Id`, `DefaultSeverity`, `Title`, and optional `SpecReference` and `HelpUri`. For a rule that can produce both warnings and errors, the catalog lists the higher severity. Read the finding's `Severity` for the actual occurrence.
+
+```csharp
+using System.Collections.Generic;
+using EdsDcfNet.Validation;
+
+var options = new CanOpenIniValidationOptions
+{
+    IncludeReaderDiagnostics = true,
+    IncludeModelValidation = true,
+    SeverityOverrides = new Dictionary<string, IniValidationSeverity?>
+    {
+        ["VAL005"] = IniValidationSeverity.Error, // Treat an octal value such as 010 as an error.
+        ["LST007"] = null                         // Suppress the wrong-object-list warning.
+    }
+};
+var findings = CanOpenIniValidator.ValidateFile("device.eds", CanOpenIniFormat.Eds, options);
+```
+
+Both passes are off by default. The library matches override IDs case-insensitively and applies them to findings from all enabled passes. An unused ID has no effect.
+
+| Option | Findings added |
+|--------|----------------|
+| `IncludeReaderDiagnostics` | Reader diagnostics keep their codes, such as `INVALID_NODE_ID`. Info and warning diagnostics become INI warnings. A diagnostic without a code uses `LIB001`. |
+| `IncludeModelValidation` | Runs default model validation. Issues keep their code or use `LIB003` when absent. The raw checks cover `ObjectDictionary.*` paths, so those model issues are skipped. |
+
+If the reader aborts during either pass, the report includes `LIB002` alongside the raw findings. To run these checks from a shell, see [[Command-line Checker|Command-Line-Checker]].
 
 ---
 
@@ -243,6 +276,7 @@ Shared read options for all format entry points. The type is immutable (`init`-o
 |----------|---------|-------------|
 | `MaxInputSize` | 10 MiB | Maximum input size (file bytes or decoded character count) |
 | `StrictParsing` | `false` | When `true`, silent lenient-mode coercions throw `EdsParseException` instead (v1.12.0). The same condition is a `ParseDiagnostic` when lenient. See [[Error Handling|Error-Handling#strict-parsing-v1120]]. |
+| `ApplyDomainDataTypeDefault` | `false` | Use `0x000F` for a missing or blank `DataType` in an EDS/DCF DOMAIN sub-index. Applies to regular and module-fixed sub-index sections. See [[DOMAIN sub-index defaults|Reading-EDS-Files#domain-sub-index-defaults]]. |
 | `Encoding` | `null` | Byte decoding for every format (v1.15.0). `null`: INI is strict UTF-8 with an ISO-8859-1 fallback (`INI_DECODED_AS_ISO_8859_1`); XDD/XDC follow a BOM, else the XML declaration, else UTF-8. An explicit value does not fall back. Invalid bytes throw `EdsParseException` with `INVALID_ENCODED_BYTES` in both modes. String reads ignore this property. |
 
 ```csharp
@@ -265,7 +299,8 @@ Optional write behavior for format entry point write methods.
 
 | Property | Default | Description |
 |----------|---------|-------------|
-| `ValidateBeforeWrite` | `false` | When `true`, validates the model and throws `ModelValidationException` when any issues are found |
+| `ValidateBeforeWrite` | `false` | Runs model and format-specific validation before writing. By default, any finding throws `ModelValidationException` |
+| `AllowWarnings` | `false` | With `ValidateBeforeWrite = true`, lets a write proceed with warnings. If errors occur, the exception contains only the errors (v1.17.0) |
 | `ValidationOptions` | `null` | v1.16.0: rule sets used only when `ValidateBeforeWrite` is `true`; `null` uses default rules. CPJ retains its own checks. XDD/XDC apply shared checks but skip INI-only `RequireIso646`, `CheckLineLength`, and `CheckObjectListEntries` |
 | `Encoding` | `null` | Byte encoding for every format (v1.15.0). `null` writes UTF-8 without a BOM, and the XDD/XDC declaration names that encoding. `WriteToString` ignores it (the XDD/XDC declaration in the string stays UTF-8). Characters the encoding cannot represent throw the format's write exception for EDS/DCF/CPJ (inner `EncoderFallbackException`); XDD/XDC emit a numeric character reference. |
 | `NewLine` | `Environment.NewLine` | Line ending for every format (v1.15.0). Only `"\n"` and `"\r\n"` are accepted; any other value, including `null`, throws `ArgumentException` when set. EDS/DCF/CPJ use it for every line. XDD/XDC use it between elements and inside text; line breaks inside attribute values stay character references. |
@@ -296,7 +331,7 @@ var strictWrite = new CanOpenWriteOptions
 CanOpenFile.Dcf.WriteFile(dcf, "device.dcf", strictWrite);
 ```
 
-`ValidationIssue` exposes `Path`, `Message`, nullable `Code`, and (v1.16.0) `Severity` (`ValidationSeverity.Error` / `Warning`). Existing constructors default to `Error`; the four-argument constructor accepts a severity. `ToString()` still renders `Path: Message`. The opt-in `RequireIso646` and `CheckLineLength` findings now carry `Warning`. `EnsureValid` and validated writes reject any non-empty issue list, including warnings.
+`ValidationIssue` exposes `Path`, `Message`, nullable `Code`, and `Severity` (`ValidationSeverity.Error` or `Warning`). The four-argument constructor accepts a severity and the other constructors default to `Error`. `ToString()` renders `Path: Message`. The opt-in `RequireIso646` and `CheckLineLength` rules produce warnings. Set `AllowWarnings = true` on the write options to permit them. `CanOpenFile.Validate` returns its full issue list, and `EnsureValid` throws for any issue it finds.
 
 ---
 
@@ -616,7 +651,7 @@ CanOpenObjectType.Record    // 0x09
 
 ## Thread Safety
 
-- **Entry points are safe for concurrent use.** `CanOpenFile.Eds` / `.Dcf` / `.Cpj` / `.Xdd` / `.Xdc` and their `Read*` / `Write*` / `Validate` operations may be called from multiple threads or async flows simultaneously. The operation objects are stateless singletons whose delegates construct a fresh reader/writer per call, and `StrictParsing` / diagnostics state is scoped per call via `AsyncLocal`.
+- **Entry points are safe for concurrent use.** `CanOpenFile.Eds` / `.Dcf` / `.Cpj` / `.Xdd` / `.Xdc` and their `Read*` / `Write*` / `Validate` operations may be called from multiple threads or async flows simultaneously. The operation objects are stateless singletons whose delegates construct a fresh reader/writer per call, and each call scopes its diagnostics, `StrictParsing` and `ApplyDomainDataTypeDefault` via `AsyncLocal`.
 - **Models are not thread-safe.** `ElectronicDataSheet`, `DeviceConfigurationFile`, `NodelistProject`, `ObjectDictionary`, etc. are plain mutable objects. Do not mutate a model while it is being written, validated, or converted; give each thread its own model instance.
 - **Caller-owned streams and files are not synchronized.** Concurrent calls must each use their own stream and target distinct paths — sharing one stream races its position, and concurrent writes to the same path can throw a sharing `IOException`.
 - **Options may be shared.** `CanOpenFileOptions` and `CanOpenWriteOptions` are immutable (`init`-only) and can be reused across threads.
