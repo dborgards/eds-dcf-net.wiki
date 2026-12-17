@@ -21,7 +21,7 @@ Install-Package EdsDcfNet
 ### PackageReference (`.csproj`)
 
 ```xml
-<PackageReference Include="EdsDcfNet" Version="*" />
+<PackageReference Include="EdsDcfNet" Version="1.18.0" />
 ```
 
 ---
@@ -32,7 +32,7 @@ Install-Package EdsDcfNet
 |----------|-------------|
 | **Consuming the NuGet package** | Any .NET Standard 2.0 compatible runtime, including .NET Framework 4.6.1+, .NET Core 2.0+, .NET 5+, Unity, Xamarin and Mono |
 | **Running the command-line checker** | .NET 10 or later |
-| **Building from source** | .NET SDK 11.0.100 with latest patch roll-forward (`global.json`), C# `LangVersion=latest` |
+| **Building from source** | .NET SDK 11.0.101 with latest patch roll-forward (`global.json`), C# `LangVersion=latest` |
 
 > **Strong naming (v1.13.0):** `EdsDcfNet.dll` is strong-named as of 1.13.0. The key is committed and public — it provides assembly identity only, not authenticity. On .NET (Core) 5+ nothing changes; .NET Framework consumers that referenced the previously unsigned assembly must **rebuild** against 1.13.0 (no source changes required).
 
@@ -43,6 +43,17 @@ New code should use the **format entry points** on `CanOpenFile` (`Eds`, `Dcf`, 
 ---
 
 ## Quick Start
+
+### Checking a file before import
+
+To check an EDS or DCF without writing C# code, install the separate .NET tool and pass the file path.
+
+```bash
+dotnet tool install --global EdsDcfNet.Checker --version 1.18.0
+edsdcf-check --profiles device.eds
+```
+
+Omit `--profiles` for the general checks. Version 1.18.0 adds optional CiA 401 and 408 checks. See [[Device Profile Checks|Device-Profile-Checks]] for example findings or [[the C# API|API-Reference#device-profile-options-v1180]] to use the same rules in your application.
 
 ### Reading an EDS File
 

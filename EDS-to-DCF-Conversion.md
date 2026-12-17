@@ -35,6 +35,7 @@ CanOpenFile.Dcf.WriteFile(dcf, "sensor_node3.dcf");
 5. **`ParameterValue` is initialized** — Each object's `DefaultValue` is copied to `ParameterValue` (if `ParameterValue` was not already set).
 6. **Description (v1.15.0)** — `Description` is `DCF generated from {FileName}` with the source name trimmed, or `DCF generated from EDS` when `FileInfo.FileName` is missing or whitespace. The commissioning section is written as `[DeviceComissioning]`.
 7. **Preserved entries** — `RemainingEntries`, `SectionRemainingEntries`, `FileVersionText`, order numbers, versions, and dynamic-channel fields are copied with the model.
+8. **SRDO mapping (v1.18.0)** — The DCF retains both `SrdoMapping` and `SrdoMappingSpecified` for objects and sub-objects. Clearing a declaration on the DCF leaves the original EDS intact. See [[SRDO mapping declarations|Object-Dictionary#srdo-mapping-declarations]].
 
 ---
 

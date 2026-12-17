@@ -186,6 +186,7 @@ foreach (var module in eds.SupportedModules)
 | **$NODEID formulas** | Stored as-is in EDS; evaluated during `ConvertToDcf` |
 | **Unknown sections** | Preserved in `AdditionalSections`; since v1.16.0, placed before the next generated section from the source. Trailing/new sections follow generated content |
 | **CompactSubObj** | Compact sub-object definitions are expanded into individual sub-objects synthesized from the parent template (v1.12.0) |
+| **SRDOMapping** | `SrdoMappingSpecified` distinguishes an omitted permission from an explicit zero on objects and sub-objects, including compact entries (v1.18.0). See [[SRDO mapping declarations|Object-Dictionary#srdo-mapping-declarations]] |
 | **FileInfo section** | Optional — if missing, `FileInfo` properties have default values |
 | **FileVersion / FileRevision** | Parsed as decimal like XDD — zero-padded values such as `010` parse as `10` (v1.12.0) |
 | **DeviceInfo section** | Mandatory — missing section throws `EdsParseException` |
@@ -246,7 +247,7 @@ See [[Error Handling|Error-Handling]] for the full error handling guide.
 
 `[Tools] Items` accepts an Unsigned32 count instead of an Unsigned8. The reader visits existing canonical `[ToolN]` sections with decimal `N` from 1 through `Items`, sorted numerically. `[Tool256]` is supported; zero-padded `[Tool0256]` remains unparsed and preserved. Missing tool sections are not synthesized. The writer regenerates `Items` from the loaded tools and writes sequential `[ToolN]` sections. Unmapped keys remain available for round-trip.
 
-For line-aware source checking before import, use [[raw INI validation|API-Reference#raw-ini-validation-v1160]].
+For line-aware source checking before import, use [[raw INI validation|API-Reference#raw-ini-validation-v1160]]. To check whether the device type in `[1000]` agrees with the declared objects, enable [[device profile checks|Device-Profile-Checks]].
 
 ## Dynamic channels (v1.15.0)
 

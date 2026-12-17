@@ -149,7 +149,11 @@ dcf.DeviceCommissioning.NodeName = "UpdatedName";
 CanOpenFile.Dcf.WriteFile(dcf, "modified.dcf");
 ```
 
-**Round-trip fidelity:** Unknown and vendor-specific sections are stored in `AdditionalSections` and written back unchanged — no data is lost. Since v1.15.0, unmapped keys of known sections are kept on `RemainingEntries` or in `SectionRemainingEntries` and written after the generated keys, in the order the reader saw. `CreationTime` and `ModificationTime` that were read as XDD `xsd:time` are written as `hh:mmAM/PM` (the clock time is kept; seconds and a time zone are not). A value that is neither that form nor `xsd:time` is written unchanged; a validated write reports `INI_FILE_TIME_INVALID`.
+**Round-trip fidelity.** The writer retains unknown and vendor-specific sections in `AdditionalSections`. It writes unmapped keys from `RemainingEntries` or `SectionRemainingEntries` after the generated keys, in reader order. Since v1.18.0, the writer also preserves the difference between an omitted `SRDOMapping` and an explicit `0`. See [[SRDO mapping declarations|Object-Dictionary#srdo-mapping-declarations]].
+
+The writer formats `CreationTime` and `ModificationTime` read as XML `xsd:time` as `hh:mmAM/PM`, dropping seconds and the time zone. A value in neither format is written unchanged. A validated write reports `INI_FILE_TIME_INVALID` for it.
+
+**Checking a DCF before import.** Run `edsdcf-check --profiles device.dcf` to check the device profile. For object `1000h`, a configured `ParameterValue` takes precedence over `DefaultValue`. Checks against fixed factory defaults still use `DefaultValue`. See [[Device Profile Checks|Device-Profile-Checks]].
 
 ---
 

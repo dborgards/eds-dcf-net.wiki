@@ -6,7 +6,7 @@ This page helps you migrate from legacy `CanOpenFile` facade methods to the cano
 
 ## Upgrading to Newer Versions
 
-For an upgrade from v1.16.0, see [Upgrading to v1.17.0](#upgrading-from-v1160-to-v1170) for the new checker, validation overloads and optional read and write behavior. For earlier upgrades, the table summarizes additions since v1.9.0. The sections below describe changes to existing calls.
+If you create or copy Object Dictionary entries, review [the v1.18.0 SRDO change](#upgrading-from-v117x-to-v1180). The table summarizes the public additions, followed by notes on changes to existing calls.
 
 | Version | What was added |
 |---------|----------------|
@@ -17,10 +17,25 @@ For an upgrade from v1.16.0, see [Upgrading to v1.17.0](#upgrading-from-v1160-to
 | **v1.15.0** | `CanOpenFileOptions.Encoding`, `CanOpenWriteOptions.Encoding`, `CanOpenWriteOptions.NewLine`; further opt-in validation flags (`CheckObjectListRanges`, `RequireIso646`, `CheckLineLength`, `CheckObjectListEntries`); `RemainingEntries`, `SectionRemainingEntries`, `FileVersionText`, `PPOffsetAddressDifference`, `UniqueIdRef`, `OrderNumbers`, `Versions`, `BaudRate100`, `AutoBaudRate`, and the XDD feature flags on `DeviceInfo` |
 | **v1.16.0** | `CanOpenWriteOptions.ValidationOptions`, `ValidationIssue.Severity`, raw `CanOpenIniValidator` API; typed `DeviceManager`, `DeviceFunctions`, `NetworkModuleManagement`; `ApVariableRef.MemberRefs`, `ApParameterTemplate.TemplateIdRef` |
 | **v1.17.0** | `CanOpenIniValidationOptions`, `CanOpenValidationRuleCatalog`, `CanOpenWriteOptions.AllowWarnings`, `CanOpenFileOptions.ApplyDomainDataTypeDefault`, and the `EdsDcfNet.Checker` .NET tool |
+| **v1.17.1** | Packaging and release tooling fixes, including the location of `LICENSE` in the NuGet package |
+| **v1.18.0** | Opt-in CiA 401 and 408 checks, `IncludeProfileValidation`, `ProfileNumberOverride` and `SrdoMappingSpecified` on objects and sub-objects |
 
 > **Strong naming (v1.13.0):** if you consume EdsDcfNet on **.NET Framework** and upgrade to 1.13.0 or later, **rebuild** your project against the new package — the assembly identity changed from unsigned to strong-named. No source changes are required. On .NET (Core) 5+ nothing changes.
 
 See the [CHANGELOG](https://github.com/dborgards/eds-dcf-net/blob/main/CHANGELOG.md) for the full release notes.
+
+### Upgrading from v1.17.x to v1.18.0
+
+**Review assignments to `SrdoMapping`.** The property remains a `bool`. Assigning `false` now writes an explicit `SRDOMapping=0` in EDS/DCF. To keep the key absent, leave the property unset on new entries or clear `SrdoMappingSpecified` on existing entries. If you copy values by hand, copy the presence flag last so an absent source key stays absent.
+
+```csharp
+target.SrdoMapping = source.SrdoMapping;
+target.SrdoMappingSpecified = source.SrdoMappingSpecified;
+```
+
+`CanOpenFile.Eds.ConvertToDcf` already preserves the declaration. See [[SRDO mapping declarations|Object-Dictionary#srdo-mapping-declarations]] for compact objects and sub-indices.
+
+**Enable device-profile checks when needed.** Existing checker invocations and validated writes keep their validation defaults. For CiA 401 and 408 checks, pass `--profiles` or set `CanOpenIniValidationOptions.IncludeProfileValidation`. The rule catalog now includes `PRF001`–`PRF004`, all warnings by default. See [[Device Profile Checks|Device-Profile-Checks]] for the differences between v1.18.0 and `main`.
 
 ### Upgrading from v1.16.0 to v1.17.0
 

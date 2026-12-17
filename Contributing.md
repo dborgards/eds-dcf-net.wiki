@@ -6,19 +6,18 @@ Thank you for your interest in contributing to EdsDcfNet!
 
 ## Branching Model
 
-This project uses a **`develop` → `main`** integration flow:
+The [contribution guide](https://github.com/dborgards/eds-dcf-net/blob/main/CONTRIBUTING.md#branching-model) describes a **`develop` → `main`** integration flow. Maintainers start releases separately.
 
 ```
 feat/my-feature ──┐
 fix/some-bug    ──┤──► develop ──► main
-refactor/xyz    ──┘      │           │
-                    beta pre-release  stable release
+refactor/xyz    ──┘
 ```
 
 | Branch | Role |
 |--------|------|
-| `main` | Stable, production-ready. Every merge triggers a stable NuGet release. |
-| `develop` | Integration branch. Every merge triggers a beta NuGet pre-release (e.g. `1.5.0-beta.1`). |
+| `main` | Source for stable releases. It can contain changes newer than the latest NuGet package. |
+| `develop` | Integration branch and source for beta releases. |
 | `feat/*`, `fix/*`, `refactor/*` | Short-lived work branches, always branched from `develop`. |
 
 ---
@@ -33,6 +32,8 @@ cd eds-dcf-net
 ```
 
 ### 2. Create a Branch from `develop`
+
+Check for `origin/develop` with `git branch --remotes --list origin/develop` after cloning. The branch, PR and changed-lines coverage instructions assume that `develop` is available. If it is absent, you can still [build and test](#building-from-source) the checked-out `main` branch.
 
 ```bash
 git checkout develop
@@ -56,9 +57,9 @@ All tests must pass before opening a PR. The checker tests target `net10.0`. The
 
 ### 5. Open a Pull Request
 
-Open a PR targeting **`develop`** (not `main`). Feature/fix/chore PRs use squash (or rebase), as permitted by the ruleset; the squash message must be a Conventional Commit. The release PR `develop` → `main` uses a regular merge commit. Complete the repository's [public API compatibility checklist](https://github.com/dborgards/eds-dcf-net/blob/v1.17.0/CONTRIBUTING.md#public-api-compatibility-checklist) when changing public surface area.
+Open a PR targeting **`develop`**. For feature, fix and chore PRs, use squash or rebase. Write the squash message as a Conventional Commit. The release PR `develop` → `main` uses a regular merge commit. Complete the repository's [public API compatibility checklist](https://github.com/dborgards/eds-dcf-net/blob/main/CONTRIBUTING.md#public-api-compatibility-checklist) when changing public surface area.
 
-CI runs for PRs into `develop`/`main`, pushes to `develop`, and manual dispatch. A branch without an open PR is not built on push. Documentation-only PRs into `develop` and documentation-only pushes to `develop` skip restore/build/tests/coverage/ApiCompat while reporting successful required build and coverage checks; PRs into `main` and manual runs perform the full checks.
+The [build workflow](https://github.com/dborgards/eds-dcf-net/blob/main/.github/workflows/build.yml) runs for PRs into `develop` or `main`, pushes to either branch and manual runs. To build a feature branch, open a draft PR or start the workflow manually. Documentation-only PRs into `develop` and documentation-only pushes to `develop` skip restore, build, tests, coverage and API compatibility checks while reporting the required statuses. PRs into `main` run the full checks.
 
 ---
 
@@ -108,18 +109,18 @@ docs: document $NODEID formula evaluation
 
 ## Release Process
 
-Releases are **fully automated** via `semantic-release`:
+Maintainers start the [Semantic Release workflow](https://github.com/dborgards/eds-dcf-net/actions/workflows/semantic-release.yml) manually with **Run workflow**. Merging a PR alone publishes nothing. `semantic-release` determines the version from the commits since the previous release.
 
-| Trigger | Result |
+| Branch selected for the run | Release channel |
 |---------|--------|
-| Merge PR into `develop` | Beta pre-release published to NuGet (e.g. `1.5.0-beta.1`) |
-| Merge `develop` into `main` | Stable release published to NuGet + GitHub Release created |
+| `develop` | Beta pre-release on NuGet (`X.Y.Z-beta.N`) |
+| `main` after merging `develop` | Stable NuGet packages and a GitHub release (`X.Y.Z`) |
 
-Maintainers decide when to promote `develop` → `main`. After the stable release workflow completes successfully, merge `main` back into `develop` with a regular merge commit to bring generated versions and release history forward. Release commit messages are exactly `chore(release): <version>` without generated notes or skip directives.
+The `verify` job builds, runs the tests and checks coverage with read-only permissions. Once it passes, the `release` job installs the release tooling with `npm ci --ignore-scripts` on Node.js 26.15.x, restores locked dependencies and publishes through NuGet Trusted Publishing.
 
-From v1.17.0, each release publishes two NuGet packages with the same version, `EdsDcfNet` and `EdsDcfNet.Checker`. The tool bundles the library assembly from that build. The workflow packs both before publishing them through NuGet trusted publishing.
+Both packages, `EdsDcfNet` and `EdsDcfNet.Checker`, receive the same version at pack time. The checker bundles the matching library assembly. Ordinary builds use `VersionPrefix` `0.0.0` from `Directory.Build.props`. Keep versions out of both project files so package lock files stay stable between releases.
 
-`CHANGELOG.md` and release notes are generated. Put release-visible changes in Conventional Commit subjects, and breaking changes in a `BREAKING CHANGE:` footer; do not hand-edit the changelog.
+The generated release commit updates only `CHANGELOG.md` and uses `chore(release): <version>` without generated notes or skip directives. Put user-visible changes in Conventional Commit subjects and breaking changes in a `BREAKING CHANGE:` footer. After the stable release workflow completes successfully, merge `main` back into `develop` with a regular merge commit. See the [release process](https://github.com/dborgards/eds-dcf-net/blob/main/CONTRIBUTING.md#release-process).
 
 ---
 
@@ -173,34 +174,38 @@ dotnet test tests/EdsDcfNet.Tests/EdsDcfNet.Tests.csproj \
 bash tools/changed-lines-coverage.sh "$results" origin/develop
 ```
 
-The changed-lines gate defaults to `src` and 95%. It includes committed, staged, and unstaged changes since the merge base and combines line hits across reports. See the [contribution guide](https://github.com/dborgards/eds-dcf-net/blob/v1.17.0/CONTRIBUTING.md#changed-lines-coverage) for details.
+The changed-lines gate defaults to `src` and 95%. It includes committed, staged, and unstaged changes since the merge base and combines line hits across reports. See the [contribution guide](https://github.com/dborgards/eds-dcf-net/blob/main/CONTRIBUTING.md#changed-lines-coverage) for details.
 
 ---
 
 ## Building from Source
 
+Build `EdsDcfNet.slnx` from the repository root with the SDK selected by [global.json](https://github.com/dborgards/eds-dcf-net/blob/main/global.json) (11.0.101 with latest patch roll-forward). Running the `net10.0` tests also requires the .NET 10 runtime.
+
 ```bash
-# Restore packages
-dotnet restore
+# Check the committed dependency graph
+dotnet restore --locked-mode
 
 # Build
-dotnet build --configuration Release
+dotnet build --configuration Release --no-restore
 
 # Run tests
-dotnet test --configuration Release -f net10.0
+dotnet test --configuration Release -f net10.0 --no-build
 
 # Run examples
 dotnet run --project examples/EdsDcfNet.Examples
 ```
 
-Build `EdsDcfNet.slnx` with the .NET SDK selected by `global.json` (11.0.100 with latest patch roll-forward). Running the `net10.0` tests also requires the .NET 10 runtime.
+[Directory.Packages.props](https://github.com/dborgards/eds-dcf-net/blob/main/Directory.Packages.props) centralizes NuGet dependency versions. The repository's `NuGet.config` selects nuget.org. For an intentional dependency change, run `dotnet restore`, review and commit the affected `packages.lock.json` files, then verify with `dotnet restore --locked-mode` as CI does.
 
 ---
 
 ## Reporting Issues
 
-- Bug reports and feature requests: [GitHub Issues](https://github.com/dborgards/eds-dcf-net/issues)
-- Security vulnerabilities: see [SECURITY.md](https://github.com/dborgards/eds-dcf-net/blob/main/SECURITY.md) for the responsible disclosure process
+- For a [library bug](https://github.com/dborgards/eds-dcf-net/issues/new?template=bug_report.yml) or [feature request](https://github.com/dborgards/eds-dcf-net/issues/new?template=feature_request.yml), use the matching issue form.
+- For an [incorrect checker finding](https://github.com/dborgards/eds-dcf-net/issues/new?template=checker_finding.yml), include the checker version, command, rule ID if available and a minimal file you can share.
+- Ask usage questions in [Q&A](https://github.com/dborgards/eds-dcf-net/discussions/categories/q-a) or share a project in [Show and tell](https://github.com/dborgards/eds-dcf-net/discussions/categories/show-and-tell). See the [Code of Conduct](https://github.com/dborgards/eds-dcf-net/blob/main/CODE_OF_CONDUCT.md).
+- Report security vulnerabilities privately following [SECURITY.md](https://github.com/dborgards/eds-dcf-net/blob/main/SECURITY.md).
 
 ---
 

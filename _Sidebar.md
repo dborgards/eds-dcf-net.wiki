@@ -23,6 +23,7 @@
 ### Data Model
 - [[Object Dictionary|Object-Dictionary]]
 - [[Typed OD Values|Object-Dictionary#typed-value-access-v1110]]
+- [[SRDO Mapping|Object-Dictionary#srdo-mapping-declarations]]
 - [[Data-Type Metadata|API-Reference#data-type-metadata-canopendatatype-v1130]]
 - [[Typed XDD Profiles|Reading-and-Writing-XDD-XDC-Files#typed-device-and-module-profiles-v1160]]
 
@@ -34,6 +35,7 @@
 - [[Parse Diagnostics|Error-Handling#parse-diagnostics-v1130]]
 - [[Raw INI Validation|API-Reference#raw-ini-validation-v1160]]
 - [[Command-line Checker|Command-Line-Checker]]
+- [[Device Profile Checks|Device-Profile-Checks]]
 - [[File-Write Guarantees|API-Reference#file-write-guarantees]]
 - [[Glossary|Glossary]]
 

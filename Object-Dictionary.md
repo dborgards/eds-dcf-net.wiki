@@ -23,6 +23,8 @@ ObjectDictionary
 | `0x2000`–`0x5FFF` | Manufacturer-specific objects |
 | `0x6000`–`0x9FFF` | Standardized device profile objects |
 
+For EDS/DCF, list device profile entries such as `6000h` in `OptionalObjects`, even when the device's declared functions require them. See [[Device Profile Checks|Device-Profile-Checks]] for rules that compare these entries with object `1000h`.
+
 ---
 
 ## Object Types
@@ -363,6 +365,38 @@ od.SetParameterValue(0x1017, "2000");
 
 CanOpenFile.Dcf.WriteFile(dcf, "device_modified.dcf");
 ```
+
+---
+
+## SRDO mapping declarations
+
+Since v1.18.0, `CanOpenObject` and `CanOpenSubObject` track whether the EDS/DCF file supplied an SRDO mapping permission. Check `SrdoMappingSpecified` before interpreting a `false` value.
+
+| EDS/DCF input | `SrdoMappingSpecified` | `SrdoMapping` | EDS/DCF output |
+|---|---|---|---|
+| Key absent or new object | `false` | `false` | Key omitted |
+| `SRDOMapping=0` | `true` | `false` | `SRDOMapping=0` |
+| `SRDOMapping=1` | `true` | `true` | `SRDOMapping=1` |
+
+Assigning either permission marks it as specified. To remove the key, clear `SrdoMappingSpecified`. This also resets the permission to `false`. Setting `SrdoMappingSpecified = true` declares the current value.
+
+```csharp
+using EdsDcfNet;
+
+var eds = CanOpenFile.Eds.ReadFile("device.eds");
+var input = eds.ObjectDictionary.Objects[0x6000].SubObjects[1];
+input.SrdoMapping = false;
+var explicitDenial = CanOpenFile.Eds.WriteToString(eds); // SRDOMapping=0
+
+input.SrdoMappingSpecified = false;
+var omitted = CanOpenFile.Eds.WriteToString(eds);        // Key omitted
+```
+
+The example uses the [digital input fixture](https://github.com/dborgards/eds-dcf-net/blob/v1.18.0/tests/EdsDcfNet.Tests/Fixtures/Profiles/cia401-digital.eds) as `device.eds`. Both regular and validated writes preserve the distinction, including module fixed objects. [[EDS to DCF conversion|EDS-to-DCF-Conversion]] copies both properties into independent objects.
+
+**Compact objects.** Generated members at sub-indices 1–254 inherit the template's permission and presence flag. The generated count at sub-index 0 starts unspecified. An explicit sub-index section has its own declaration, even when it omits the key. If a member differs from the template in either respect, the writer emits a separate section to preserve that difference.
+
+**Input tokens.** An empty `SRDOMapping=` counts as supplied and writes back as `0`. An unrecognized token produces `UNKNOWN_BOOLEAN_TOKEN` in lenient diagnostics and throws `EdsParseException` in strict mode. The library never derives SRDO permission from `PdoMapping`. The [presence rules](https://github.com/dborgards/eds-dcf-net/blob/v1.18.0/docs/srdo-mapping-presence.md) apply to EDS/DCF only. XDD/XDC serialization is unchanged.
 
 ---
 

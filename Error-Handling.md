@@ -89,6 +89,8 @@ To select stricter model rules during a write, set both `ValidateBeforeWrite = t
 
 For malformed source that cannot be represented in a model, `CanOpenIniValidator.ValidateString` / `ValidateFile` return line-aware `IniValidationIssue` findings rather than stopping at the first reader error. These have a separate severity enum (`IniValidationSeverity`) and `ToDisplayString()` formatter. See [[raw INI validation|API-Reference#raw-ini-validation-v1160]].
 
+With [[device profile checks|Device-Profile-Checks#interpreting-findings]] enabled, `PRF004` means the checker could not determine or fully check a profile or function. Like `PRF001`–`PRF003`, it defaults to a warning. A script that needs to reject unsupported profiles can use `edsdcf-check --profiles --severity PRF004=error device.eds`. These findings come from source validation and do not trigger `ModelValidationException` during a write.
+
 ---
 
 ### Typed Object Dictionary Conversion Errors

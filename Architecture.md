@@ -19,6 +19,7 @@ EdsDcfNet (NuGet Package)
 ├── Validation/
 │   ├── CanOpenModelValidator — Commissioning and OD consistency rules
 │   ├── CanOpenIniValidator   — Line-aware raw EDS/DCF source rules (v1.16.0)
+│   ├── Ini/Profiles/         — Optional device-profile checks (v1.18.0)
 │   ├── CanOpenValidationRuleCatalog — Rule IDs, severities and specification references
 │   └── INI/XML write rules   — Format-specific pre-write checks
 │
@@ -130,7 +131,13 @@ Unknown and vendor-specific INI sections are stored in `AdditionalSections`. Ret
 
 ### ADR-9 — Validation in the library and command-line checker
 
-`EdsDcfNet.Validation` owns the INI rule catalog and validation rules. The `EdsDcfNet.Checker` tool calls that public API and handles file discovery, configuration, reporting and exit codes. Each release packages the tool with the library assembly built from the same source. See [[Command-line Checker|Command-Line-Checker]] and the [architecture decisions](https://github.com/dborgards/eds-dcf-net/blob/v1.17.0/docs/architecture/09-architecture-decisions.md).
+`EdsDcfNet.Validation` owns the INI rule catalog and validation rules. The `EdsDcfNet.Checker` tool calls that public API and handles file discovery, configuration, reporting and exit codes. Each release packages the tool with the library assembly built from the same source. See [[Command-line Checker|Command-Line-Checker]] and the [architecture decisions](https://github.com/dborgards/eds-dcf-net/blob/v1.18.0/docs/architecture/09-architecture-decisions.md).
+
+### Device profile validation
+
+`CanOpenIniValidator` parses the source into a `RawIniDocument` and runs the mandatory-field and generic object checks. With `IncludeProfileValidation` or a `ProfileNumberOverride`, `ProfileChecker` then selects the rules for each logical device. The individual checkers share `ProfileCheckContext` for source locations, object lists and diagnostics. Version 1.18.0 includes CiA 401 and 408. The [implementation on main](https://github.com/dborgards/eds-dcf-net/tree/b45f56ccdfa319c8582b3c68878e724cfca5e59d/src/EdsDcfNet/Validation/Ini/Profiles) adds CiA 402 and shared factory PDO mapping checks.
+
+The optional reader and model checks run separately. The validator applies severity overrides to the combined findings before deduplication and sorting. This is why `--no-library` still allows [[device profile checks|Device-Profile-Checks]], while `CanOpenWriteOptions.Validated` alone never runs them.
 
 ---
 
@@ -240,7 +247,7 @@ All parsing uses `CultureInfo.InvariantCulture` to ensure culture independence.
 
 ## Parser Architecture (IniParser)
 
-`IniParser` is the foundation of all reading:
+`IniParser` reads EDS, DCF and CPJ data for the format readers.
 
 1. Reads lines one by one (streaming, handles large files)
 2. Identifies `[SectionName]` headers
@@ -268,6 +275,9 @@ CANopen supports modular devices (bus couplers with pluggable I/O modules). The 
 ```
 eds-dcf-net/
 ├── EdsDcfNet.slnx                  # Solution for the library, checker and supporting projects
+├── Directory.Build.props           # Shared build settings, version prefix and NuGet lock policy
+├── Directory.Packages.props        # Central NuGet dependency versions
+├── NuGet.config                    # Package source and mapping
 ├── src/
 │   ├── EdsDcfNet.Checker/          # edsdcf-check .NET tool
 │   └── EdsDcfNet/
@@ -283,12 +293,19 @@ eds-dcf-net/
 │       ├── Diagnostics/            # Parse diagnostics channel (v1.13.0)
 │       ├── Validation/             # Model validation, INI source rules and rule catalog
 │       └── Exceptions/             # EdsParseException, EdsWriteException, DcfWriteException
-├── tests/                          # Unit and integration tests
+├── tests/
+│   ├── EdsDcfNet.Tests/            # Library tests and device profile fixtures
+│   ├── EdsDcfNet.Checker.Tests/    # CLI options, reports and packaging
+│   └── EdsDcfNet.TestHost/         # Helper process for integration tests
+├── tools/                          # Coverage and release scripts
 ├── examples/
 │   └── EdsDcfNet.Examples/         # Example application
 └── docs/
     ├── architecture/               # Full ARC42 documentation
-    └── cia/                        # CiA DS 306 specification
+    ├── profile-checking.md         # Profile selection and rule coverage
+    ├── cia408-profile-checking.md  # Hydraulic profile details
+    ├── srdo-mapping-presence.md    # EDS/DCF declaration semantics
+    └── cia/                        # Instructions for local copies of the specifications
 ```
 
 ---

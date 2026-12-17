@@ -1,6 +1,6 @@
 # API Reference
 
-The public API surface of EdsDcfNet (v1.17.0). All file operations are available through format-specific entry points on the static `CanOpenFile` class, plus typed and string extension methods on `ObjectDictionary`.
+This reference covers EdsDcfNet v1.18.0. Use the format-specific entry points on the static `CanOpenFile` class for file operations and the typed and string extension methods on `ObjectDictionary` for individual values.
 
 ---
 
@@ -107,7 +107,7 @@ Stream write overloads do **not** dispose output streams — the caller owns str
 
 On the `net10.0` asset, symbolic links are resolved to their final target and kept intact, and existing Unix permission bits are preserved. A read-only target is rejected before byte serialization, temporary-file creation, or truncation (v1.16.0); public writers wrap the `UnauthorizedAccessException` in their format write exception. EDS/DCF/CPJ check before generating text; XDD/XDC may construct the XML document first.
 
-The `netstandard2.0` asset uses an **in-place, non-atomic fallback** for Windows reparse points and existing Unix files on hosts without managed Unix-mode APIs. Serialization completes in memory before opening the target. An I/O failure after truncation can leave partial output. Async cancellation is checked before opening; copying and flushing after truncation deliberately finish without cancellation. See the repository's [file-write contract](https://github.com/dborgards/eds-dcf-net/blob/v1.17.0/docs/file-write-contract.md) for the platform matrix.
+The `netstandard2.0` asset uses an **in-place, non-atomic fallback** for Windows reparse points and existing Unix files on hosts without managed Unix-mode APIs. Serialization completes in memory before opening the target. An I/O failure after truncation can leave partial output. Async cancellation is checked before opening; copying and flushing after truncation deliberately finish without cancellation. See the repository's [file-write contract](https://github.com/dborgards/eds-dcf-net/blob/v1.18.0/docs/file-write-contract.md) for the platform matrix.
 
 ---
 
@@ -209,7 +209,7 @@ foreach (var issue in issues)
 
 ## Raw INI validation (v1.16.0)
 
-`CanOpenIniValidator` checks **EDS and DCF source text** for malformed structure, duplicate sections and keys, non-canonical section names, missing mandatory fields and invalid object values. By default it scans the source directly. In v1.17.0 you can also include findings from the reader and model validator.
+`CanOpenIniValidator` checks **EDS and DCF source text** for malformed structure, duplicate sections and keys, non-canonical section names, missing mandatory fields and invalid object values. The default scan runs only the generic source rules. Use `CanOpenIniValidationOptions` to include reader diagnostics, model findings or device-profile checks.
 
 ```csharp
 using EdsDcfNet.Validation;
@@ -263,6 +263,35 @@ Both passes are off by default. The library matches override IDs case-insensitiv
 | `IncludeModelValidation` | Runs default model validation. Issues keep their code or use `LIB003` when absent. The raw checks cover `ObjectDictionary.*` paths, so those model issues are skipped. |
 
 If the reader aborts during either pass, the report includes `LIB002` alongside the raw findings. To run these checks from a shell, see [[Command-line Checker|Command-Line-Checker]].
+
+### Device profile options (v1.18.0)
+
+Pass these properties of `CanOpenIniValidationOptions` to `ValidateFile` or `ValidateString` to check profile declarations in EDS/DCF source.
+
+| Property | Type | Default | Effect |
+|---|---|---|---|
+| `IncludeProfileValidation` | `bool` | `false` | Detect the device profile from object `1000h` and check supported logical devices. |
+| `ProfileNumberOverride` | `ushort?` | `null` | A supplied number enables the checks and sets the profile for every slot. The declared function bits still apply. |
+
+```csharp
+using System;
+using System.Collections.Generic;
+using EdsDcfNet.Validation;
+
+var options = new CanOpenIniValidationOptions
+{
+    IncludeProfileValidation = true,
+    SeverityOverrides = new Dictionary<string, IniValidationSeverity?>
+    {
+        ["PRF001"] = IniValidationSeverity.Error
+    }
+};
+var findings = CanOpenIniValidator.ValidateFile("device.eds", CanOpenIniFormat.Eds, options);
+foreach (var finding in findings)
+    Console.WriteLine(finding.ToDisplayString());
+```
+
+For a known hydraulic device, use `new CanOpenIniValidationOptions { ProfileNumberOverride = 408 }`. The profile rules run independently of `IncludeReaderDiagnostics` and `IncludeModelValidation`. Neither `CanOpenFile.Validate` nor a validated write runs them. See [[Device Profile Checks|Device-Profile-Checks]] for version-specific coverage and the four `PRF` rules.
 
 ---
 
@@ -472,7 +501,8 @@ All properties of `ElectronicDataSheet`, plus:
 | `LowLimit` | `string?` | Minimum allowed value |
 | `HighLimit` | `string?` | Maximum allowed value |
 | `PdoMapping` | `bool` | Can be mapped to PDO |
-| `SrdoMapping` | `bool` | Can be mapped to SRDO |
+| `SrdoMapping` | `bool` | SRDO mapping permission. Assigning either value sets `SrdoMappingSpecified` to `true`. |
+| `SrdoMappingSpecified` | `bool` | Whether the EDS/DCF declaration is present (v1.18.0). Setting it to `false` clears the declaration and resets the permission. |
 | `SubObjects` | `Dictionary<byte, CanOpenSubObject>` | Sub-objects (ARRAY/RECORD) |
 | `ObjectLinks` | `List<ushort>` | Linked object indices |
 | `ObjFlags` | `uint` | Object flags bitfield. EDS/DCF reserve bits 2..31 (CiA 306-1 Table 8). XDD/XDC `objFlags` is `xsd:hexBinary` (normally at least four digits) and defines bit 2 |
@@ -486,6 +516,8 @@ All properties of `ElectronicDataSheet`, plus:
 ### `CanOpenSubObject` flags (v1.16.0)
 
 `CanOpenSubObject.ObjFlags` (`uint`) now maps sub-index flags on both INI and XML reads, including INI module fixed sub-objects. INI writers emit the mapped property rather than a retained raw key. Validated writes enforce the same format-specific reserved-bit rules as for parent objects. XML preserves an even-length hex value that exceeds `uint` until the mapped value changes. See [[Object Dictionary|Object-Dictionary#sub-object-flags-v1160]].
+
+`CanOpenSubObject` also exposes `SrdoMapping` and, since v1.18.0, `SrdoMappingSpecified` with the same semantics as `CanOpenObject`. See [[SRDO mapping declarations|Object-Dictionary#srdo-mapping-declarations]] for compact templates and explicit overrides.
 
 ---
 

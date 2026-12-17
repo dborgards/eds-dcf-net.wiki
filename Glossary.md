@@ -45,10 +45,13 @@ International manufacturer and user association that maintains the CANopen speci
 The CiA specification for XML Device Descriptions (XDD) and XML Device Configurations (XDC). Defines an XML-schema-based alternative to the INI-based EDS/DCF formats, including the `ApplicationProcess` model for application-level parameter description (§6.4.5).
 
 **CiA DS 306**
-The CiA specification for Electronic Data Sheets (EDS) and Device Configuration Files (DCF) for CANopen devices. EdsDcfNet implements version 1.4.0 (December 15, 2021).
+The CiA specification for Electronic Data Sheets (EDS) and Device Configuration Files (DCF) for CANopen devices. EdsDcfNet supports a documented subset of CiA 306-1 v1.4.0.
+
+**CiA 401, 402 and 408**
+Device profiles for generic I/O modules, drives and hydraulic devices, respectively. Version 1.18.0 checks selected EDS/DCF declarations for 401 and 408. The source on `main` adds 402. See [[Device Profile Checks|Device-Profile-Checks]].
 
 **CompactPDO**
-A compact storage format for PDO value and denotation information defined in sections like `[Comments]` or dedicated compact PDO sections.
+An 8-bit mask in `[DeviceInfo]` that identifies implemented sub-indices of PDO communication parameter objects. The library exposes it as `DeviceInfo.CompactPdo`.
 
 **CompactSubObj**
 A compact representation of sub-objects where not every sub-object needs to be defined individually in a separate INI section. The parser expands these automatically.
@@ -63,7 +66,7 @@ Static helper class (v1.13.0) exposing the CiA 301 (§7.4.7) data-type index con
 Shared read options for format entry points. Exposes `MaxInputSize` (default 10 MiB) to limit parser input and reduce denial-of-service risk from unexpectedly large payloads, `StrictParsing` (v1.12.0, default off) to fail fast with `EdsParseException` on tokens the lenient parser would silently coerce, and `Encoding` (v1.15.0, default `null`) for byte decoding of every format, with an ISO-8859-1 fallback for INI when unset. The opt-in `ApplyDomainDataTypeDefault` flag applies the CiA 306 type to EDS/DCF DOMAIN sub-indexes with a missing or blank data type.
 
 **`CanOpenIniValidator`**
-A source validator for EDS and DCF. `ValidateString` and `ValidateFile` return `IniValidationIssue` entries with rule code, severity and available source context. Since v1.17.0, `CanOpenIniValidationOptions` can include reader and model findings and override rule severities. See [[INI validation|API-Reference#raw-ini-validation-v1160]].
+A source validator for EDS and DCF. `ValidateString` and `ValidateFile` return `IniValidationIssue` entries with rule code, severity and available source context. Use `CanOpenIniValidationOptions` to include reader and model findings, override rule severities or enable [[device profile checks|API-Reference#device-profile-options-v1180]].
 
 **`CanOpenValidationOptions`**
 Opt-in CiA 306 rule sets for `CanOpenFile.Validate` (v1.14.0 / v1.15.0): `CheckSubNumberCount`, `CheckValueRanges`, `RequireMandatoryEntries`, `CheckObjectListRanges`, `RequireIso646`, `CheckLineLength`, and `CheckObjectListEntries`. `Strict` enables all of them. The default options leave historic validation unchanged.
@@ -202,7 +205,7 @@ Versioning scheme `MAJOR.MINOR.PATCH` communicating the nature of changes. EdsDc
 A technology that links the debugger directly to source code on GitHub, enabling step-through debugging of the EdsDcfNet source without downloading it manually.
 
 **SRDO (Safety-Relevant Data Object)**
-A safety-relevant data object per EN 50325-5 (CANopen Safety), used in safety-critical applications.
+A safety-relevant data object in CANopen Safety. In EDS/DCF, `SrdoMapping` holds the mapping permission and `SrdoMappingSpecified` records whether a value was supplied. See [[SRDO mapping declarations|Object-Dictionary#srdo-mapping-declarations]].
 
 **`SectionRemainingEntries`**
 On `ElectronicDataSheet` and `DeviceConfigurationFile`, unmapped keys of standard sections that have no model object of their own, keyed by section name (v1.15.0). Numbered object-list entries above `SupportedObjects` stay here. The opt-in check `CanOpenValidationOptions.CheckObjectListEntries` reports them as `INI_OBJECT_LIST_EXTRA_ENTRY`.
